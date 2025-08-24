@@ -1,9 +1,14 @@
 package com.ririv.quickoutline.service;
 
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
+import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.pdfProcess.TocExtractor;
+import com.ririv.quickoutline.pdfProcess.itextImpl.ItextAdvancedTocExtractor;
 import com.ririv.quickoutline.pdfProcess.itextImpl.ItextTocExtractor;
 
 import java.io.IOException;
+import java.util.List;
 
 public class PdfTocExtractorService {
 
@@ -26,4 +31,16 @@ public class PdfTocExtractorService {
          }
    }
 
+   public Bookmark extractFromContent(String pdfPath) {
+       try {
+           PdfDocument pdfDoc = new PdfDocument(new PdfReader(pdfPath));
+           ItextAdvancedTocExtractor tocExtractor = new ItextAdvancedTocExtractor(pdfDoc);
+           List<Bookmark> bookmarks = tocExtractor.extract();
+           pdfDoc.close();
+           return Bookmark.convertListToBookmarkTree(bookmarks);
+       } catch (IOException e) {
+           e.printStackTrace();
+           return Bookmark.createRoot(); // Return an empty root bookmark on error
+       }
+   }
 }

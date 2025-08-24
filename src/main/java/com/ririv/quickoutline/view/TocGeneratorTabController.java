@@ -2,6 +2,7 @@ package com.ririv.quickoutline.view;
 
 import com.google.inject.Inject;
 import com.ririv.quickoutline.event.AppEventBus;
+import com.ririv.quickoutline.event.ExtractTocFromContentEvent;
 import com.ririv.quickoutline.event.ShowMessageEvent;
 import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.state.BookmarkSettingsState;
@@ -54,5 +55,10 @@ public class TocGeneratorTabController {
             eventBus.publish(new ShowMessageEvent("Failed to generate TOC page: " + e.getMessage(), Message.MessageType.ERROR));
             e.printStackTrace();
         }
+    }
+
+    @FXML
+    void generateFromContentAction(ActionEvent event) {
+        eventBus.publish(new ExtractTocFromContentEvent());
     }
 }

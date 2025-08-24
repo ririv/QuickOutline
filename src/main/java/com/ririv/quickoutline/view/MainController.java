@@ -2,8 +2,9 @@ package com.ririv.quickoutline.view;
 
 import com.google.inject.Inject;
 import com.ririv.quickoutline.event.*;
-import com.ririv.quickoutline.event.ShowSuccessDialogEvent;
 import com.ririv.quickoutline.exception.EncryptedPdfException;
+import com.ririv.quickoutline.model.Bookmark;
+import com.ririv.quickoutline.service.PdfTocExtractorService;
 import com.ririv.quickoutline.state.CurrentFileState;
 import com.ririv.quickoutline.utils.LocalizationManager;
 import com.ririv.quickoutline.utils.OsDesktopUtil;
@@ -51,11 +52,13 @@ public class MainController {
     
     private final CurrentFileState currentFileState;
     private final AppEventBus eventBus;
+    private final PdfTocExtractorService pdfTocExtractorService;
 
     @Inject
-    public MainController(CurrentFileState currentFileState, AppEventBus eventBus) {
+    public MainController(CurrentFileState currentFileState, AppEventBus eventBus, PdfTocExtractorService pdfTocExtractorService) {
         this.currentFileState = currentFileState;
         this.eventBus = eventBus;
+        this.pdfTocExtractorService = pdfTocExtractorService;
     }
 
     @FXML
@@ -81,6 +84,7 @@ public class MainController {
         eventBus.subscribe(SwitchTabEvent.class, event -> currentTabProperty.set(event.targetTab));
         eventBus.subscribe(ShowMessageEvent.class, event -> messageManager.showMessage(event.message, event.messageType));
         eventBus.subscribe(ShowSuccessDialogEvent.class, this::handleShowSuccessDialog);
+        eventBus.subscribe(ExtractTocFromContentEvent.class, this::handleExtractTocFromContent);
 
         // Bind tab visibility to currentTabProperty
         bookmarkTabView.visibleProperty().bind(currentTabProperty.isEqualTo(FnTab.bookmark));
@@ -158,6 +162,27 @@ public class MainController {
             }
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    private void handleExtractTocFromContent(ExtractTocFromContentEvent event) {
+        Path srcFile = currentFileState.getSrcFile();
+        if (srcFile == null) {
+            eventBus.publish(new ShowMessageEvent(bundle.getString("message.noFileOpen"), Message.MessageType.WARNING));
+            return;
+        }
+
+        try {
+            Bookmark rootBookmark = pdfTocExtractorService.extractFromContent(srcFile.toString());
+            if (rootBookmark == null || rootBookmark.getChildren().isEmpty()) {
+                eventBus.publish(new ShowMessageEvent(bundle.getString("message.tocFromContent.notFound"), Message.MessageType.INFO));
+            } else {
+                eventBus.publish(new BookmarksChangedEvent(rootBookmark));
+                eventBus.publish(new ShowMessageEvent(bundle.getString("message.tocFromContent.success"), Message.MessageType.SUCCESS));
+            }
+        } catch (Exception e) {
+            logger.error("Error extracting TOC from content", e);
+            eventBus.publish(new ShowMessageEvent(bundle.getString("message.tocFromContent.error") + ": " + e.getMessage(), Message.MessageType.ERROR));
         }
     }
     

@@ -6,4 +6,5 @@
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.ririv.quickoutline.view.TocGeneratorTabController" alignment="CENTER" spacing="20">
     <Button text="Generate TOC Page" onAction="#generateTocPageAction"/>
+    <Button text="%btn.generateFromContent" onAction="#generateFromContentAction"/>
 </VBox>
