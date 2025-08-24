@@ -21,7 +21,7 @@ public class MetadataTextExtractionStrategy implements ITextExtractionStrategy {
         if (type.equals(EventType.RENDER_TEXT)) {
             TextRenderInfo renderInfo = (TextRenderInfo) data;
             String text = renderInfo.getText();
-            if (text == null || text.isEmpty()) {
+            if (text == null || text.trim().isEmpty()) {
                 return;
             }
 
@@ -30,8 +30,10 @@ public class MetadataTextExtractionStrategy implements ITextExtractionStrategy {
             Rectangle baseline = renderInfo.getBaseline().getBoundingRectangle();
             float x = baseline.getX();
             float y = baseline.getY();
+            float width = baseline.getWidth();
+            float singleSpaceWidth = renderInfo.getSingleSpaceWidth();
 
-            textChunks.add(new TextChunk(text, font.getFontProgram().getFontNames().getFontName(), fontSize, x, y));
+            textChunks.add(new TextChunk(text, font.getFontProgram().getFontNames().getFontName(), fontSize, x, y, width, singleSpaceWidth));
         }
     }
 
@@ -61,13 +63,17 @@ public class MetadataTextExtractionStrategy implements ITextExtractionStrategy {
         private final float fontSize;
         private final float x;
         private final float y;
+        private final float width;
+        private final float singleSpaceWidth;
 
-        public TextChunk(String text, String fontName, float fontSize, float x, float y) {
+        public TextChunk(String text, String fontName, float fontSize, float x, float y, float width, float singleSpaceWidth) {
             this.text = text;
             this.fontName = fontName;
             this.fontSize = fontSize;
             this.x = x;
             this.y = y;
+            this.width = width;
+            this.singleSpaceWidth = singleSpaceWidth;
         }
 
         public String getText() {
@@ -90,6 +96,14 @@ public class MetadataTextExtractionStrategy implements ITextExtractionStrategy {
             return y;
         }
 
+        public float getWidth() {
+            return width;
+        }
+
+        public float getSingleSpaceWidth() {
+            return singleSpaceWidth;
+        }
+
         @Override
         public String toString() {
             return "TextChunk{"
@@ -98,7 +112,9 @@ public class MetadataTextExtractionStrategy implements ITextExtractionStrategy {
                    + ", fontSize=" + fontSize
                    + ", x=" + x
                    + ", y=" + y
-                   + '}';
+                   + ", width=" + width
+                   + ", singleSpaceWidth=" + singleSpaceWidth
+                   + "}";
         }
     }
 }

@@ -48,11 +48,33 @@ public class ItextContentExtractor {
         if (chunks.isEmpty()) return;
         Map<Float, List<MetadataTextExtractionStrategy.TextChunk>> chunksByY = chunks.stream()
                 .collect(Collectors.groupingBy(c -> (float) Math.round(c.getY())));
+
         for (Map.Entry<Float, List<MetadataTextExtractionStrategy.TextChunk>> entry : chunksByY.entrySet()) {
-            entry.getValue().sort(Comparator.comparing(MetadataTextExtractionStrategy.TextChunk::getX));
-            String lineText = entry.getValue().stream().map(MetadataTextExtractionStrategy.TextChunk::getText).collect(Collectors.joining());
+            List<MetadataTextExtractionStrategy.TextChunk> sortedChunks = entry.getValue();
+            sortedChunks.sort(Comparator.comparing(MetadataTextExtractionStrategy.TextChunk::getX));
+
+            if (sortedChunks.isEmpty()) continue;
+
+            // Build the line text, adding spaces where needed
+            StringBuilder lineTextBuilder = new StringBuilder();
+            lineTextBuilder.append(sortedChunks.get(0).getText());
+
+            for (int i = 1; i < sortedChunks.size(); i++) {
+                MetadataTextExtractionStrategy.TextChunk prevChunk = sortedChunks.get(i - 1);
+                MetadataTextExtractionStrategy.TextChunk currentChunk = sortedChunks.get(i);
+                float dist = currentChunk.getX() - (prevChunk.getX() + prevChunk.getWidth());
+
+                // If the gap is larger than a fraction of a space width, add a space
+                if (dist > prevChunk.getSingleSpaceWidth() / 2f) {
+                    lineTextBuilder.append(" ");
+                }
+                lineTextBuilder.append(currentChunk.getText());
+            }
+            String lineText = lineTextBuilder.toString();
+
             if (lineText.trim().isEmpty()) continue;
-            MetadataTextExtractionStrategy.TextChunk firstChunk = entry.getValue().get(0);
+
+            MetadataTextExtractionStrategy.TextChunk firstChunk = sortedChunks.get(0);
             Style style = new Style(firstChunk.getFontName(), firstChunk.getFontSize());
             lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), pageSize));
         }
