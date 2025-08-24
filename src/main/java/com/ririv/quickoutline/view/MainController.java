@@ -5,6 +5,7 @@ import com.ririv.quickoutline.event.*;
 import com.ririv.quickoutline.exception.EncryptedPdfException;
 import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.service.PdfTocExtractorService;
+import com.ririv.quickoutline.state.BookmarkSettingsState;
 import com.ririv.quickoutline.state.CurrentFileState;
 import com.ririv.quickoutline.utils.LocalizationManager;
 import com.ririv.quickoutline.utils.OsDesktopUtil;
@@ -51,12 +52,14 @@ public class MainController {
 
     
     private final CurrentFileState currentFileState;
+    private final BookmarkSettingsState bookmarkSettingsState;
     private final AppEventBus eventBus;
     private final PdfTocExtractorService pdfTocExtractorService;
 
     @Inject
-    public MainController(CurrentFileState currentFileState, AppEventBus eventBus, PdfTocExtractorService pdfTocExtractorService) {
+    public MainController(CurrentFileState currentFileState, BookmarkSettingsState bookmarkSettingsState, AppEventBus eventBus, PdfTocExtractorService pdfTocExtractorService) {
         this.currentFileState = currentFileState;
+        this.bookmarkSettingsState = bookmarkSettingsState;
         this.eventBus = eventBus;
         this.pdfTocExtractorService = pdfTocExtractorService;
     }
@@ -173,7 +176,8 @@ public class MainController {
         }
 
         try {
-            Bookmark rootBookmark = pdfTocExtractorService.extractFromContent(srcFile.toString());
+            double threshold = bookmarkSettingsState.getHeuristicThreshold();
+            Bookmark rootBookmark = pdfTocExtractorService.extractFromContent(srcFile.toString(), threshold);
             if (rootBookmark == null || rootBookmark.getChildren().isEmpty()) {
                 eventBus.publish(new ShowMessageEvent(bundle.getString("message.tocFromContent.notFound"), Message.MessageType.INFO));
             } else {

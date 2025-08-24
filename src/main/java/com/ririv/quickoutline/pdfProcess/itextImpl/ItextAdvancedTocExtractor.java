@@ -13,12 +13,14 @@ import java.util.stream.Collectors;
 public class ItextAdvancedTocExtractor {
 
     private final PdfDocument pdfDocument;
+    private final double threshold;
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
 
-    public ItextAdvancedTocExtractor(PdfDocument pdfDocument) {
+    public ItextAdvancedTocExtractor(PdfDocument pdfDocument, double threshold) {
         this.pdfDocument = pdfDocument;
+        this.threshold = threshold;
     }
 
     public List<Bookmark> extract() {
@@ -124,7 +126,7 @@ public class ItextAdvancedTocExtractor {
 
     private List<LineProfile> filterHeadings(List<LineProfile> profiles) {
         return profiles.stream()
-                .filter(p -> p.getScore() >= 15.0)
+                .filter(p -> p.getScore() >= this.threshold)
                 .collect(Collectors.toList());
     }
     

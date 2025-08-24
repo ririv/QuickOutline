@@ -31,10 +31,10 @@ public class PdfTocExtractorService {
          }
    }
 
-   public Bookmark extractFromContent(String pdfPath) {
+   public Bookmark extractFromContent(String pdfPath, double threshold) {
        try {
            PdfDocument pdfDoc = new PdfDocument(new PdfReader(pdfPath));
-           ItextAdvancedTocExtractor tocExtractor = new ItextAdvancedTocExtractor(pdfDoc);
+           ItextAdvancedTocExtractor tocExtractor = new ItextAdvancedTocExtractor(pdfDoc, threshold);
            List<Bookmark> bookmarks = tocExtractor.extract();
            pdfDoc.close();
            return Bookmark.convertListToBookmarkTree(bookmarks);
