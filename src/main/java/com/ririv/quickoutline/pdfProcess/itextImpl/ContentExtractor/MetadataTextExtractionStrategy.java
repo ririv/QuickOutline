@@ -1,4 +1,4 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl;
+package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 
 import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.kernel.pdf.canvas.parser.EventType;

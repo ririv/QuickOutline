@@ -1,8 +1,5 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl;
+package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 
-import com.itextpdf.kernel.pdf.PdfDocument;
-import com.itextpdf.kernel.pdf.PdfPage;
-import com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor;
 import com.ririv.quickoutline.model.Bookmark;
 
 import java.util.*;
@@ -10,21 +7,23 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-public class ItextAdvancedTocExtractor {
+public class ContentExtractionHeuristicAnalyzer {
 
-    private final PdfDocument pdfDocument;
-    private final double threshold;
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
 
-    public ItextAdvancedTocExtractor(PdfDocument pdfDocument, double threshold) {
-        this.pdfDocument = pdfDocument;
+    private final List<LineWithMetadata> lines;
+    private final double threshold;
+    private final int totalPages;
+
+    public ContentExtractionHeuristicAnalyzer(List<LineWithMetadata> lines, double threshold, int totalPages) {
+        this.lines = lines;
         this.threshold = threshold;
+        this.totalPages = totalPages;
     }
 
     public List<Bookmark> extract() {
-        List<LineWithMetadata> lines = extractLinesWithMetadata();
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }
@@ -33,47 +32,20 @@ public class ItextAdvancedTocExtractor {
         Style bodyStyle = findBodyStyle(lines, headerFooterText);
         List<LineProfile> profiles = scoreLines(lines, bodyStyle, headerFooterText);
         List<LineProfile> headings = filterHeadings(profiles);
-        
+
         headings = trimLeadingContent(headings);
 
         Map<Style, Integer> styleLevels = assignLevelsToStyles(headings);
         return buildBookmarkTree(headings, styleLevels);
     }
 
-    private List<LineWithMetadata> extractLinesWithMetadata() {
-        List<LineWithMetadata> lines = new ArrayList<>();
-        for (int i = 1; i <= pdfDocument.getNumberOfPages(); i++) {
-            PdfPage page = pdfDocument.getPage(i);
-            MetadataTextExtractionStrategy strategy = new MetadataTextExtractionStrategy();
-            new PdfCanvasProcessor(strategy).processPageContent(page);
-            groupChunksIntoLines(lines, strategy.getTextChunks(), i, page.getPageSize());
-        }
-        lines.sort(Comparator.comparingInt(LineWithMetadata::getPageNum).thenComparing(l -> -l.getY()));
-        return lines;
-    }
-
-    private void groupChunksIntoLines(List<LineWithMetadata> lines, List<MetadataTextExtractionStrategy.TextChunk> chunks, int pageNum, com.itextpdf.kernel.geom.Rectangle pageSize) {
-        if (chunks.isEmpty()) return;
-        Map<Float, List<MetadataTextExtractionStrategy.TextChunk>> chunksByY = chunks.stream()
-                .collect(Collectors.groupingBy(c -> (float) Math.round(c.getY())));
-        for (Map.Entry<Float, List<MetadataTextExtractionStrategy.TextChunk>> entry : chunksByY.entrySet()) {
-            entry.getValue().sort(Comparator.comparing(MetadataTextExtractionStrategy.TextChunk::getX));
-            String lineText = entry.getValue().stream().map(MetadataTextExtractionStrategy.TextChunk::getText).collect(Collectors.joining());
-            if (lineText.trim().isEmpty()) continue;
-            MetadataTextExtractionStrategy.TextChunk firstChunk = entry.getValue().get(0);
-            Style style = new Style(firstChunk.getFontName(), firstChunk.getFontSize());
-            lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), pageSize));
-        }
-    }
-    
     private Set<String> detectRepeatingHeaderText(List<LineWithMetadata> lines) {
         Set<String> hfText = new HashSet<>();
         Map<String, Long> textFrequencies = lines.stream()
-            .filter(line -> line.getY() > line.getPageSize().getHeight() * 0.85) // Only consider top 15% of page
-            .map(line -> line.getTextContent().trim())
-            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+                .filter(line -> line.getY() > line.getPageSize().getHeight() * 0.85) // Only consider top 15% of page
+                .map(line -> line.getTextContent().trim())
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
 
-        int totalPages = pdfDocument.getNumberOfPages();
         for (Map.Entry<String, Long> entry : textFrequencies.entrySet()) {
             if (entry.getValue() > totalPages / 2) { // Appears on more than half the pages
                 hfText.add(entry.getKey());
@@ -100,7 +72,6 @@ public class ItextAdvancedTocExtractor {
             LineWithMetadata line = lines.get(i);
             String trimmedText = line.getTextContent().trim();
 
-            // Skip header/footer text and lines that are just numbers
             if (headerFooterText.contains(trimmedText) || PAGE_NUMBER_PATTERN.matcher(trimmedText).matches()) {
                 continue;
             }
@@ -129,7 +100,7 @@ public class ItextAdvancedTocExtractor {
                 .filter(p -> p.getScore() >= this.threshold)
                 .collect(Collectors.toList());
     }
-    
+
     private List<LineProfile> trimLeadingContent(List<LineProfile> headings) {
         int firstRealHeadingIndex = -1;
         for (int i = 0; i < headings.size(); i++) {
@@ -139,7 +110,6 @@ public class ItextAdvancedTocExtractor {
                 break;
             }
         }
-        // Corrected Bug: Use != -1 instead of > 0
         if (firstRealHeadingIndex != -1) {
             return headings.subList(firstRealHeadingIndex, headings.size());
         }
@@ -179,16 +149,16 @@ public class ItextAdvancedTocExtractor {
                 .collect(Collectors.toList());
     }
 
-    // Helper classes
-    private static class LineWithMetadata {
+    // Helper classes made public to be accessible from ItextAdvancedTocExtractor
+    public static class LineWithMetadata {
         private final String textContent; private final Style style; private final int pageNum;
         private final float x; private final float y; private final com.itextpdf.kernel.geom.Rectangle pageSize;
-        public LineWithMetadata(String t, Style s, int p, float x, float y, com.itextpdf.kernel.geom.Rectangle ps) { this.textContent = t; this.style = s; this.pageNum = p; this.x = x; this.y = y; this.pageSize = ps; } 
+        public LineWithMetadata(String t, Style s, int p, float x, float y, com.itextpdf.kernel.geom.Rectangle ps) { this.textContent = t; this.style = s; this.pageNum = p; this.x = x; this.y = y; this.pageSize = ps; }
         public String getTextContent() { return textContent; } public Style getStyle() { return style; } public int getPageNum() { return pageNum; }
         public float getX() { return x; } public float getY() { return y; } public com.itextpdf.kernel.geom.Rectangle getPageSize() { return pageSize; }
     }
 
-    private static class Style {
+    public static class Style {
         private final String fontName; private final float fontSize;
         public Style(String n, float s) { this.fontName = n; this.fontSize = s; }
         public String getFontName() { return fontName; } public float getFontSize() { return fontSize; }
@@ -196,13 +166,13 @@ public class ItextAdvancedTocExtractor {
         @Override public int hashCode() { return Objects.hash(fontName, fontSize); }
     }
 
-    private static class LineProfile {
-        private final LineWithMetadata line; private final double score;
+    public static class LineProfile {
+        private final LineWithMetadata line; private final double score; 
         public LineProfile(LineWithMetadata l, double s) { this.line = l; this.score = s; }
         public LineWithMetadata getLine() { return line; } public double getScore() { return score; }
     }
-    
-    private static class HeadingInfo {
+
+    public static class HeadingInfo {
         private final LineProfile profile;
         private int level;
         public HeadingInfo(LineProfile p, int l) { this.profile = p; this.level = l; }
