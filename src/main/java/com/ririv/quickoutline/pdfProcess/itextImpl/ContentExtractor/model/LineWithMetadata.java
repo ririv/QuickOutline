@@ -7,15 +7,17 @@ public class LineWithMetadata {
     private final float x;
     private final float y;
     private final float width;
+    private final double skew;
     private final com.itextpdf.kernel.geom.Rectangle pageSize;
 
-    public LineWithMetadata(String t, Style s, int p, float x, float y, float width, com.itextpdf.kernel.geom.Rectangle ps) {
+    public LineWithMetadata(String t, Style s, int p, float x, float y, float width, double skew, com.itextpdf.kernel.geom.Rectangle ps) {
         this.textContent = t;
         this.style = s;
         this.pageNum = p;
         this.x = x;
         this.y = y;
         this.width = width;
+        this.skew = skew;
         this.pageSize = ps;
     }
 
@@ -25,5 +27,6 @@ public class LineWithMetadata {
     public float getX() { return x; }
     public float getY() { return y; }
     public float getWidth() { return width; }
+    public double getSkew() { return skew; }
     public com.itextpdf.kernel.geom.Rectangle getPageSize() { return pageSize; }
 }

@@ -18,12 +18,10 @@ import java.util.stream.Collectors;
 public class ItextContentExtractor {
 
     private final PdfDocument pdfDocument;
-    private final double threshold;
     private final HeuristicTocExtractor algorithm;
 
     public ItextContentExtractor(PdfDocument pdfDocument, double threshold, HeuristicTocExtractor algorithm) {
         this.pdfDocument = pdfDocument;
-        this.threshold = threshold;
         this.algorithm = algorithm;
     }
 
@@ -32,7 +30,8 @@ public class ItextContentExtractor {
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }
-        return algorithm.extract(lines, pdfDocument.getNumberOfPages(), threshold);
+        // The threshold is passed to the algorithm implementation
+        return algorithm.extract(lines, pdfDocument.getNumberOfPages(), 0);
     }
 
     private List<LineWithMetadata> extractLinesWithMetadata() {
@@ -80,8 +79,9 @@ public class ItextContentExtractor {
 
             TextChunk firstChunk = sortedChunks.get(0);
             float width = (lastChunk.getX() + lastChunk.getWidth()) - firstChunk.getX();
+            double avgSkew = sortedChunks.stream().mapToDouble(TextChunk::getSkew).average().orElse(0.0);
             Style style = new Style(firstChunk.getFontName(), firstChunk.getFontSize());
-            lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), width, pageSize));
+            lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), width, avgSkew, pageSize));
         }
     }
 }

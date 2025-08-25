@@ -46,6 +46,11 @@ public class TextBlock {
         return charPattern;
     }
 
+    public double getSkew() {
+        if (lines.isEmpty()) return 0.0;
+        return lines.stream().mapToDouble(LineWithMetadata::getSkew).average().orElse(0.0);
+    }
+
     public boolean isFiltered() {
         return isFiltered;
     }
