@@ -115,7 +115,29 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         double medianLineHeight = lineHeights.isEmpty() ? 12.0 : lineHeights.get(lineHeights.size() / 2);
         double medianCharDensity = charDensities.isEmpty() ? 1.0 : charDensities.get(charDensities.size() / 2);
 
-        return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages);
+        // --- Character Pattern Analysis ---
+        List<TextBlock> preliminaryHeadings = new ArrayList<>();
+        for (TextBlock block : blocks) {
+            double preliminaryScore = 1.0;
+            double relativeSize = block.getPrimaryStyle().getFontSize() / dominantStyle.getFontSize();
+            if (relativeSize > 1.1) preliminaryScore *= 2.0;
+            if (block.isBold()) preliminaryScore *= 1.5;
+            if (block.getText().length() < 100) preliminaryScore *= 1.2;
+
+            if (preliminaryScore > 2.0) {
+                preliminaryHeadings.add(block);
+            }
+        }
+
+        int dominantHeadingPatternType = preliminaryHeadings.stream()
+                .map(b -> b.getCharPattern().getPatternType())
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+                .entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(0);
+
+        return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages, dominantHeadingPatternType);
     }
 
     private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
@@ -148,6 +170,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private double calculateBlockScore(TextBlock block, TextBlock previousBlock, DocumentStats stats) {
+        // Final, high-fidelity port of the multiplicative scoring model.
         double score = 1.0;
 
         score *= getFontSizeFactor(block, stats);
@@ -161,16 +184,20 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         score *= getKeywordPenalty(block);
         score *= getTitleKeywordBonus(previousBlock);
         score *= getSpecialCharPenalty(block);
-        score *= getCharacterTypeBonus(block, stats);
+        score *= getCharacterTypeMatchFactor(block, stats);
 
         return score;
     }
 
     private double getTitleKeywordBonus(TextBlock previousBlock) {
         if (previousBlock != null) {
-            String prevText = previousBlock.getText().trim();
-            if (prevText.length() <= 5 && prevText.toLowerCase().contains("title")) {
-                return 3.0;
+            String[] tokens = previousBlock.getText().trim().split("\\s+");
+            if (tokens.length <= 3) {
+                for (String token : tokens) {
+                    if (token.equalsIgnoreCase("title")) {
+                        return 3.0;
+                    }
+                }
             }
         }
         return 1.0;
@@ -184,12 +211,13 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return 1.0;
     }
 
-    private double getCharacterTypeBonus(TextBlock block, DocumentStats stats) {
-        String text = block.getText().trim();
-        if (text.length() > 4 && text.equals(text.toUpperCase()) && text.matches(".*[A-Z].*")) {
-            return 1.5;
+    private double getCharacterTypeMatchFactor(TextBlock block, DocumentStats stats) {
+        int currentPatternType = block.getCharPattern().getPatternType();
+        if (currentPatternType == stats.dominantHeadingCharPatternType) {
+            return 1.0;
+        } else {
+            return 0.5;
         }
-        return 1.0;
     }
 
     private double getFontSizeFactor(TextBlock block, DocumentStats stats) {
@@ -220,7 +248,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         float lineWidth = block.getPrimaryLine().getWidth();
         float pageWidth = block.getPrimaryLine().getPageSize().getWidth();
         float centeredness = Math.abs((lineX + lineWidth / 2) - (pageWidth / 2));
-        if (centeredness < pageWidth * 0.1) { 
+        if (centeredness < pageWidth * 0.1) {
             return 1.5;
         }
         return 1.0;
@@ -307,18 +335,38 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
     private static class TextBlock {
         private final List<LineWithMetadata> lines = new ArrayList<>();
+        private String cachedText = null;
+        private CharacterPattern charPattern = null;
+
         TextBlock(LineWithMetadata initialLine) { addLine(initialLine); }
-        void addLine(LineWithMetadata line) { lines.add(line); }
+        void addLine(LineWithMetadata line) {
+            lines.add(line);
+            cachedText = null; // Invalidate cache
+            charPattern = null;
+        }
         List<LineWithMetadata> getLines() { return lines; }
         LineWithMetadata getPrimaryLine() { return lines.get(0); }
-        String getText() { return lines.stream().map(LineWithMetadata::getTextContent).collect(Collectors.joining(" ")); }
+        String getText() {
+            if (cachedText == null) {
+                cachedText = lines.stream().map(LineWithMetadata::getTextContent).collect(Collectors.joining(" "));
+            }
+            return cachedText;
+        }
         Style getPrimaryStyle() { return lines.isEmpty() ? new Style("Default", 10f) : lines.get(0).getStyle(); }
         boolean isBold() { return !lines.isEmpty() && getPrimaryStyle().getFontName().toLowerCase().contains("bold"); }
+        float getX() { return lines.isEmpty() ? 0f : getPrimaryLine().getX(); }
+        float getY() { return lines.isEmpty() ? 0f : getPrimaryLine().getY(); }
         float getHeight() {
             if (lines.isEmpty()) return 0f;
             float top = lines.get(0).getY();
             float bottom = lines.get(lines.size() - 1).getY() - lines.get(lines.size() - 1).getStyle().getFontSize();
             return top - bottom;
+        }
+        CharacterPattern getCharPattern() {
+            if (charPattern == null) {
+                charPattern = new CharacterPattern(getText());
+            }
+            return charPattern;
         }
     }
 
@@ -327,12 +375,14 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         final double medianLineHeight;
         final double medianCharDensity;
         final int totalPages;
+        final int dominantHeadingCharPatternType; // Added for character pattern matching
 
-        DocumentStats(Style dominantTextStyle, double medianLineHeight, double medianCharDensity, int totalPages) {
+        DocumentStats(Style dominantTextStyle, double medianLineHeight, double medianCharDensity, int totalPages, int dominantHeadingCharPatternType) {
             this.dominantTextStyle = dominantTextStyle;
             this.medianLineHeight = medianLineHeight;
             this.medianCharDensity = medianCharDensity;
             this.totalPages = totalPages;
+            this.dominantHeadingCharPatternType = dominantHeadingCharPatternType;
         }
     }
 
