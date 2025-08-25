@@ -25,8 +25,8 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         DocumentStats stats = analyzeDocument(initialBlocks, totalPages);
         List<TextBlock> blocks = aggregateLinesIntoBlocks(lines, stats, true);
 
-        TocLineFilter tocFilter = new TocLineFilter();
-        List<TextBlock> filteredBlocks = tocFilter.filter(blocks);
+        Preprocessor preprocessor = new Preprocessor();
+        List<TextBlock> filteredBlocks = preprocessor.process(blocks, stats);
 
         List<TextBlock> headings = findHeadings(filteredBlocks, stats, threshold);
 

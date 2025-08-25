@@ -8,6 +8,7 @@ public class TextBlock {
     private final List<LineWithMetadata> lines = new ArrayList<>();
     private String cachedText = null;
     private CharacterPattern charPattern = null;
+    private boolean isFiltered = false;
 
     public TextBlock(LineWithMetadata initialLine) { addLine(initialLine); }
     public void addLine(LineWithMetadata line) {
@@ -43,5 +44,13 @@ public class TextBlock {
             charPattern = new CharacterPattern(getText());
         }
         return charPattern;
+    }
+
+    public boolean isFiltered() {
+        return isFiltered;
+    }
+
+    public void setFiltered(boolean filtered) {
+        isFiltered = filtered;
     }
 }
