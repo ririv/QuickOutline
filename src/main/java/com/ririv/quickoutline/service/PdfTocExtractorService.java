@@ -8,6 +8,7 @@ import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.HeuristicToc
 import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.ItextContentExtractor;
 import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.SimpleTocExtractor;
 import com.ririv.quickoutline.pdfProcess.itextImpl.ItextTocExtractor;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.ChromeExtensionStyleTocExtractor;
 
 import java.io.IOException;
 import java.util.List;
@@ -36,7 +37,7 @@ public class PdfTocExtractorService {
    public Bookmark extractFromContent(String pdfPath, double threshold) {
        try {
            PdfDocument pdfDoc = new PdfDocument(new PdfReader(pdfPath));
-           HeuristicTocExtractor algorithm = new SimpleTocExtractor();
+           HeuristicTocExtractor algorithm = new ChromeExtensionStyleTocExtractor();
            ItextContentExtractor tocExtractor = new ItextContentExtractor(pdfDoc, threshold, algorithm);
            List<Bookmark> bookmarks = tocExtractor.extract();
            pdfDoc.close();
