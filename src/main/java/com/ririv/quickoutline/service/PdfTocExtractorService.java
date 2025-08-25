@@ -38,7 +38,7 @@ public class PdfTocExtractorService {
        try {
            PdfDocument pdfDoc = new PdfDocument(new PdfReader(pdfPath));
            // Instantiate the desired implementation
-           HeuristicTocExtractor algorithm = new LegacyTocExtractor();
+           HeuristicTocExtractor algorithm = new ChromeExtensionStyleTocExtractor();
            // Inject it into the extractor
            ItextContentExtractor tocExtractor = new ItextContentExtractor(pdfDoc, threshold, algorithm);
            List<Bookmark> bookmarks = tocExtractor.extract();
