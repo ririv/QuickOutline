@@ -47,7 +47,11 @@ module quickoutline {
     opens com.ririv.quickoutline.view.controls.select to javafx.fxml, javafx.graphics;
     exports com.ririv.quickoutline.view.controls.message;
     opens com.ririv.quickoutline.view.controls.message to javafx.fxml, javafx.graphics;
-    exports com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
-    opens com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor to com.google.guice;
+    exports com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor;
+    opens com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor to com.google.guice;
+    exports com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor;
+    opens com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor to com.google.guice;
+    exports com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.subExtractor;
+    opens com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.subExtractor to com.google.guice;
 
 }

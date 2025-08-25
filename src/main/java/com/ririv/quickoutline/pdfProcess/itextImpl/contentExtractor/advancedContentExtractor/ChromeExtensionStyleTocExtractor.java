@@ -1,9 +1,9 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
+package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor;
 
 import com.ririv.quickoutline.model.Bookmark;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.*;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.HeuristicTocExtractor;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.*;
 
-import java.awt.geom.Rectangle2D;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;

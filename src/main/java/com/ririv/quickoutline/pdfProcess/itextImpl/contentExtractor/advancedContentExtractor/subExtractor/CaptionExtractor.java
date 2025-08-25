@@ -1,13 +1,10 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
+package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.subExtractor;
 
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextBlock;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextBlock;
 
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 

@@ -1,4 +1,4 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
+package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor;
 
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.geom.Matrix;
@@ -7,7 +7,7 @@ import com.itextpdf.kernel.pdf.canvas.parser.EventType;
 import com.itextpdf.kernel.pdf.canvas.parser.data.IEventData;
 import com.itextpdf.kernel.pdf.canvas.parser.data.TextRenderInfo;
 import com.itextpdf.kernel.pdf.canvas.parser.listener.ITextExtractionStrategy;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextChunk;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextChunk;
 
 import java.util.ArrayList;
 import java.util.HashSet;

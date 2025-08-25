@@ -1,12 +1,13 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
+package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor;
 
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfPage;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor;
 import com.ririv.quickoutline.model.Bookmark;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.LineWithMetadata;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.Style;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextChunk;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.MetadataTextExtractionStrategy;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineWithMetadata;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.Style;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextChunk;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,10 +20,12 @@ public class ItextContentExtractor {
 
     private final PdfDocument pdfDocument;
     private final HeuristicTocExtractor algorithm;
+    private double threshold;
 
     public ItextContentExtractor(PdfDocument pdfDocument, double threshold, HeuristicTocExtractor algorithm) {
         this.pdfDocument = pdfDocument;
         this.algorithm = algorithm;
+        this.threshold = threshold;
     }
 
     public List<Bookmark> extract() {
@@ -31,7 +34,7 @@ public class ItextContentExtractor {
             return Collections.emptyList();
         }
         // The threshold is passed to the algorithm implementation
-        return algorithm.extract(lines, pdfDocument.getNumberOfPages(), 0);
+        return algorithm.extract(lines, pdfDocument.getNumberOfPages(), threshold);
     }
 
     private List<LineWithMetadata> extractLinesWithMetadata() {

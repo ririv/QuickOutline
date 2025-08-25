@@ -1,14 +1,17 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
+package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor;
 
 import com.ririv.quickoutline.model.Bookmark;
-import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.*;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.HeadingInfo;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineProfile;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineWithMetadata;
+import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.Style;
 
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-public class LegacyTocExtractor implements HeuristicTocExtractor {
+public class SimpleTocExtractor implements HeuristicTocExtractor {
 
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction)", Pattern.CASE_INSENSITIVE);
