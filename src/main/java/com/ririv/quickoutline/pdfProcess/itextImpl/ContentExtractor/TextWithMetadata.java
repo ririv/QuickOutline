@@ -1,12 +1,13 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 
+import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextChunk;
 import java.util.List;
 
 public class TextWithMetadata {
     private final String textContent;
-    private final List<MetadataTextExtractionStrategy.TextChunk> textChunks;
+    private final List<TextChunk> textChunks;
 
-    public TextWithMetadata(String textContent, List<MetadataTextExtractionStrategy.TextChunk> textChunks) {
+    public TextWithMetadata(String textContent, List<TextChunk> textChunks) {
         this.textContent = textContent;
         this.textChunks = textChunks;
     }
@@ -15,7 +16,7 @@ public class TextWithMetadata {
         return textContent;
     }
 
-    public List<MetadataTextExtractionStrategy.TextChunk> getTextChunks() {
+    public List<TextChunk> getTextChunks() {
         return textChunks;
     }
 

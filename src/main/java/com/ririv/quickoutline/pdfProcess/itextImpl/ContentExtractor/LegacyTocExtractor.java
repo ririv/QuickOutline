@@ -1,37 +1,29 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 
 import com.ririv.quickoutline.model.Bookmark;
+import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.*;
 
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-public class ContentExtractionHeuristicAnalyzer {
+public class LegacyTocExtractor implements HeuristicTocExtractor {
 
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
 
-    private final List<LineWithMetadata> lines;
-    private final double threshold;
-    private final int totalPages;
-
-    public ContentExtractionHeuristicAnalyzer(List<LineWithMetadata> lines, double threshold, int totalPages) {
-        this.lines = lines;
-        this.threshold = threshold;
-        this.totalPages = totalPages;
-    }
-
-    public List<Bookmark> extract() {
+    @Override
+    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages, double threshold) {
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }
 
-        Set<String> headerFooterText = detectRepeatingHeaderText(lines);
+        Set<String> headerFooterText = detectRepeatingHeaderText(lines, totalPages);
         Style bodyStyle = findBodyStyle(lines, headerFooterText);
         List<LineProfile> profiles = scoreLines(lines, bodyStyle, headerFooterText);
-        List<LineProfile> headings = filterHeadings(profiles);
+        List<LineProfile> headings = filterHeadings(profiles, threshold);
 
         headings = trimLeadingContent(headings);
 
@@ -39,15 +31,15 @@ public class ContentExtractionHeuristicAnalyzer {
         return buildBookmarkTree(headings, styleLevels);
     }
 
-    private Set<String> detectRepeatingHeaderText(List<LineWithMetadata> lines) {
+    private Set<String> detectRepeatingHeaderText(List<LineWithMetadata> lines, int totalPages) {
         Set<String> hfText = new HashSet<>();
         Map<String, Long> textFrequencies = lines.stream()
-                .filter(line -> line.getY() > line.getPageSize().getHeight() * 0.85) // Only consider top 15% of page
+                .filter(line -> line.getY() > line.getPageSize().getHeight() * 0.85)
                 .map(line -> line.getTextContent().trim())
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
 
         for (Map.Entry<String, Long> entry : textFrequencies.entrySet()) {
-            if (entry.getValue() > totalPages / 2) { // Appears on more than half the pages
+            if (entry.getValue() > totalPages / 2) {
                 hfText.add(entry.getKey());
             }
         }
@@ -95,9 +87,9 @@ public class ContentExtractionHeuristicAnalyzer {
         return profiles;
     }
 
-    private List<LineProfile> filterHeadings(List<LineProfile> profiles) {
+    private List<LineProfile> filterHeadings(List<LineProfile> profiles, double threshold) {
         return profiles.stream()
-                .filter(p -> p.getScore() >= this.threshold)
+                .filter(p -> p.getScore() >= threshold)
                 .collect(Collectors.toList());
     }
 
@@ -140,41 +132,12 @@ public class ContentExtractionHeuristicAnalyzer {
         for (int i = 1; i < headingInfos.size(); i++) {
             HeadingInfo prev = headingInfos.get(i - 1);
             HeadingInfo curr = headingInfos.get(i);
-            if (curr.level == prev.level && curr.profile.getLine().getX() > prev.profile.getLine().getX() + 10) {
-                curr.level++;
+            if (curr.getLevel() == prev.getLevel() && curr.getProfile().getLine().getX() > prev.getProfile().getLine().getX() + 10) {
+                curr.setLevel(curr.getLevel() + 1);
             }
         }
         return headingInfos.stream()
-                .map(info -> new Bookmark(info.profile.getLine().getTextContent().trim(), info.profile.getLine().getPageNum(), info.level))
+                .map(info -> new Bookmark(info.getProfile().getLine().getTextContent().trim(), info.getProfile().getLine().getPageNum(), info.getLevel()))
                 .collect(Collectors.toList());
-    }
-
-    // Helper classes made public to be accessible from ItextAdvancedTocExtractor
-    public static class LineWithMetadata {
-        private final String textContent; private final Style style; private final int pageNum;
-        private final float x; private final float y; private final com.itextpdf.kernel.geom.Rectangle pageSize;
-        public LineWithMetadata(String t, Style s, int p, float x, float y, com.itextpdf.kernel.geom.Rectangle ps) { this.textContent = t; this.style = s; this.pageNum = p; this.x = x; this.y = y; this.pageSize = ps; }
-        public String getTextContent() { return textContent; } public Style getStyle() { return style; } public int getPageNum() { return pageNum; }
-        public float getX() { return x; } public float getY() { return y; } public com.itextpdf.kernel.geom.Rectangle getPageSize() { return pageSize; }
-    }
-
-    public static class Style {
-        private final String fontName; private final float fontSize;
-        public Style(String n, float s) { this.fontName = n; this.fontSize = s; }
-        public String getFontName() { return fontName; } public float getFontSize() { return fontSize; }
-        @Override public boolean equals(Object o) { if (this == o) return true; if (o == null || getClass() != o.getClass()) return false; Style style = (Style) o; return Float.compare(style.fontSize, fontSize) == 0 && Objects.equals(fontName, style.fontName); }
-        @Override public int hashCode() { return Objects.hash(fontName, fontSize); }
-    }
-
-    public static class LineProfile {
-        private final LineWithMetadata line; private final double score; 
-        public LineProfile(LineWithMetadata l, double s) { this.line = l; this.score = s; }
-        public LineWithMetadata getLine() { return line; } public double getScore() { return score; }
-    }
-
-    public static class HeadingInfo {
-        private final LineProfile profile;
-        private int level;
-        public HeadingInfo(LineProfile p, int l) { this.profile = p; this.level = l; }
     }
 }
