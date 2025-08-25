@@ -25,7 +25,10 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         DocumentStats stats = analyzeDocument(initialBlocks, totalPages);
         List<TextBlock> blocks = aggregateLinesIntoBlocks(lines, stats, true);
 
-        List<TextBlock> headings = findHeadings(blocks, stats, threshold);
+        TocLineFilter tocFilter = new TocLineFilter();
+        List<TextBlock> filteredBlocks = tocFilter.filter(blocks);
+
+        List<TextBlock> headings = findHeadings(filteredBlocks, stats, threshold);
 
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
                 .thenComparingDouble(b -> -b.getPrimaryLine().getY()));
@@ -56,7 +59,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine, DocumentStats stats, boolean useRefinedLogic) {
-        if (!useRefinedLogic || stats == null) { // Fallback to simple logic if stats are not available
+        if (!useRefinedLogic || stats == null) {
             LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
             if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
             double verticalGap = lastLine.getY() - nextLine.getY();
@@ -101,11 +104,9 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         List<Double> lineHeights = new ArrayList<>();
         List<Double> charDensities = new ArrayList<>();
         Map<Integer, Integer> lineHashFrequencies = new HashMap<>();
-        int totalLines = 0;
 
         for (TextBlock block : blocks) {
             if (block.getLines().isEmpty()) continue;
-            totalLines += block.getLines().size();
 
             for (LineWithMetadata line : block.getLines()) {
                 int hash = line.getTextContent().trim().hashCode();
@@ -362,73 +363,5 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return headingInfos.stream()
                 .map(info -> new Bookmark(info.getProfile().getLine().getTextContent().trim(), info.getProfile().getLine().getPageNum(), info.getLevel()))
                 .collect(Collectors.toList());
-    }
-
-    private static class TextBlock {
-        private final List<LineWithMetadata> lines = new ArrayList<>();
-        private String cachedText = null;
-        private CharacterPattern charPattern = null;
-
-        TextBlock(LineWithMetadata initialLine) { addLine(initialLine); }
-        void addLine(LineWithMetadata line) {
-            lines.add(line);
-            cachedText = null; // Invalidate cache
-            charPattern = null;
-        }
-        List<LineWithMetadata> getLines() { return lines; }
-        LineWithMetadata getPrimaryLine() { return lines.get(0); }
-        String getText() {
-            if (cachedText == null) {
-                cachedText = lines.stream().map(LineWithMetadata::getTextContent).collect(Collectors.joining(" "));
-            }
-            return cachedText;
-        }
-        Style getPrimaryStyle() { return lines.isEmpty() ? new Style("Default", 10f) : lines.get(0).getStyle(); }
-        boolean isBold() { return !lines.isEmpty() && getPrimaryStyle().getFontName().toLowerCase().contains("bold"); }
-        float getX() { return lines.isEmpty() ? 0f : getPrimaryLine().getX(); }
-        float getY() { return lines.isEmpty() ? 0f : getPrimaryLine().getY(); }
-        float getWidth() {
-            if (lines.isEmpty()) return 0f;
-            return lines.stream().map(LineWithMetadata::getWidth).max(Float::compareTo).orElse(0f);
-        }
-
-        float getHeight() {
-            if (lines.isEmpty()) return 0f;
-            float top = lines.get(0).getY();
-            float bottom = lines.get(lines.size() - 1).getY() - lines.get(lines.size() - 1).getStyle().getFontSize();
-            return top - bottom;
-        }
-        CharacterPattern getCharPattern() {
-            if (charPattern == null) {
-                charPattern = new CharacterPattern(getText());
-            }
-            return charPattern;
-        }
-    }
-
-    private static class DocumentStats {
-        final Style dominantTextStyle;
-        final double medianLineHeight;
-        final double medianCharDensity;
-        final int totalPages;
-        final int dominantHeadingCharPatternType;
-        final Map<Integer, Integer> lineHashFrequencies; // For C-Factor
-
-        DocumentStats(Style dominantTextStyle, double medianLineHeight, double medianCharDensity, int totalPages, int dominantHeadingCharPatternType, Map<Integer, Integer> lineHashFrequencies) {
-            this.dominantTextStyle = dominantTextStyle;
-            this.medianLineHeight = medianLineHeight;
-            this.medianCharDensity = medianCharDensity;
-            this.totalPages = totalPages;
-            this.dominantHeadingCharPatternType = dominantHeadingCharPatternType;
-            this.lineHashFrequencies = lineHashFrequencies;
-        }
-    }
-
-    private static class HeadingCandidate {
-        private final TextBlock block;
-        private final double score;
-        HeadingCandidate(TextBlock block, double score) { this.block = block; this.score = score; }
-        TextBlock getBlock() { return block; }
-        double getScore() { return score; }
     }
 }
