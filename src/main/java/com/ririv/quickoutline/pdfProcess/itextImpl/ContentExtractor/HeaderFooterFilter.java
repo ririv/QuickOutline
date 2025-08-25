@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 public class HeaderFooterFilter {
 
     private static final Pattern COPYRIGHT_PATTERN = Pattern.compile("copyright|\\u00a9", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PAGE_NUMBER_LIKE_PATTERN = Pattern.compile("^(page\\s*)?-?\\s*\\d+\\s*-?$", Pattern.CASE_INSENSITIVE);
 
     private static class HeaderFooterProfile {
         final Style style;
@@ -42,10 +43,7 @@ public class HeaderFooterFilter {
         private double calculateProminence(TextBlock block) {
             double score = block.getPrimaryStyle().getFontSize();
             if (block.isBold()) {
-                score *= 1.5;
-            }
-            if (COPYRIGHT_PATTERN.matcher(block.getText()).find()) {
-                score *= 1.5; // Give bonus to copyright notices as they are strong footer signals
+                score += 2;
             }
             return score;
         }
@@ -62,7 +60,7 @@ public class HeaderFooterFilter {
     }
 
     public void filter(List<TextBlock> blocks, DocumentStats stats) {
-        if (blocks.isEmpty() || stats.totalPages < 5) {
+        if (blocks.isEmpty() || stats.totalPages < 3) {
             return;
         }
 
@@ -88,13 +86,10 @@ public class HeaderFooterFilter {
             }
         }
 
-        // Identify confirmed header/footer profiles based on accumulated stats
+        // Identify confirmed header/footer profiles using a set of heuristic rules
         List<HeaderFooterProfile> confirmedProfiles = new ArrayList<>();
-        double totalCharsThreshold = stats.totalPages * 20; // Heuristic: must have at least 20 chars per page on average
-        double maxProminenceThreshold = stats.dominantTextStyle.getFontSize() + 1; // Must not be much larger than body text
-
         for (HeaderFooterProfile profile : profiles.values()) {
-            if (profile.count > stats.totalPages / 3 && profile.totalChars > totalCharsThreshold && profile.maxProminence < maxProminenceThreshold) {
+            if (isConfirmedHeaderFooter(profile, stats)) {
                 confirmedProfiles.add(profile);
             }
         }
@@ -103,9 +98,8 @@ public class HeaderFooterFilter {
         for (TextBlock block : blocks) {
             if (block.isFiltered()) continue;
 
-            float y = block.getY();
-            boolean isHeader = y > headerYThreshold;
-            boolean isFooter = y < footerYThreshold;
+            boolean isHeader = block.getY() > headerYThreshold;
+            boolean isFooter = block.getY() < footerYThreshold;
 
             if (isHeader || isFooter) {
                 for (HeaderFooterProfile profile : confirmedProfiles) {
@@ -116,5 +110,31 @@ public class HeaderFooterFilter {
                 }
             }
         }
+    }
+
+    private boolean isConfirmedHeaderFooter(HeaderFooterProfile profile, DocumentStats stats) {
+        // Rule 1: Appears on a very high percentage of pages
+        if (profile.count > stats.totalPages * 0.8) {
+            return true;
+        }
+
+        // Rule 2: Appears on a reasonable number of pages AND is not visually prominent
+        boolean appearsFrequently = profile.count > stats.totalPages / 3;
+        boolean isNotProminent = profile.maxProminence < stats.dominantTextStyle.getFontSize() + 2;
+        if (appearsFrequently && isNotProminent) {
+            return true;
+        }
+
+        // Rule 3: Contains copyright symbol
+        if (COPYRIGHT_PATTERN.matcher(profile.generalizedText).find()) {
+            return true;
+        }
+
+        // Rule 4: Looks like a page number
+        if (PAGE_NUMBER_LIKE_PATTERN.matcher(profile.generalizedText.replace("#N#", "").trim()).matches()) {
+            return true;
+        }
+        
+        return false;
     }
 }
