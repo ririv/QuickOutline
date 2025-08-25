@@ -73,14 +73,13 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private double calculateMergeThreshold(TextBlock b1, TextBlock b2, DocumentStats stats) {
-        // Faithful port of the dynamic threshold `r` from the `dj` function
         float b1Height = b1.getHeight();
         int b1Lines = b1.getLines().size();
+        if (b1Lines == 0) return 0;
         float b1FontSize = b1.getPrimaryStyle().getFontSize();
 
         double r = (Math.max(1.3 * (b1Height / b1Lines), stats.medianLineHeight) + 1.3 * b1FontSize) / 2.0;
 
-        // Contextual adjustments
         boolean similarAlignment = Math.abs(b1.getX() - b2.getX()) < 2.0 && Math.abs(b1.getWidth() - b2.getWidth()) < 10.0;
         if (similarAlignment) {
             r *= 1.3;
@@ -101,9 +100,18 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         Map<Style, Double> styleScores = new HashMap<>();
         List<Double> lineHeights = new ArrayList<>();
         List<Double> charDensities = new ArrayList<>();
+        Map<Integer, Integer> lineHashFrequencies = new HashMap<>();
+        int totalLines = 0;
 
         for (TextBlock block : blocks) {
             if (block.getLines().isEmpty()) continue;
+            totalLines += block.getLines().size();
+
+            for (LineWithMetadata line : block.getLines()) {
+                int hash = line.getTextContent().trim().hashCode();
+                lineHashFrequencies.put(hash, lineHashFrequencies.getOrDefault(hash, 0) + 1);
+            }
+
             double area = block.getHeight() * block.getPrimaryLine().getPageSize().getWidth();
             if (area == 0) continue;
 
@@ -128,7 +136,6 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         double medianLineHeight = lineHeights.isEmpty() ? 12.0 : lineHeights.get(lineHeights.size() / 2);
         double medianCharDensity = charDensities.isEmpty() ? 1.0 : charDensities.get(charDensities.size() / 2);
 
-        // --- Character Pattern Analysis ---
         List<TextBlock> preliminaryHeadings = new ArrayList<>();
         for (TextBlock block : blocks) {
             double preliminaryScore = 1.0;
@@ -150,7 +157,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
                 .map(Map.Entry::getKey)
                 .orElse(0);
 
-        return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages, dominantHeadingPatternType);
+        return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages, dominantHeadingPatternType, lineHashFrequencies);
     }
 
     private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
@@ -183,7 +190,6 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private double calculateBlockScore(TextBlock block, TextBlock previousBlock, DocumentStats stats) {
-        // Final, high-fidelity port of the multiplicative scoring model.
         double score = 1.0;
 
         score *= getFontSizeFactor(block, stats);
@@ -198,6 +204,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         score *= getTitleKeywordBonus(previousBlock);
         score *= getSpecialCharPenalty(block);
         score *= getCharacterTypeMatchFactor(block, stats);
+        score *= getContentFrequencyPenalty(block, stats);
 
         return score;
     }
@@ -231,6 +238,17 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         } else {
             return 0.5;
         }
+    }
+
+    private double getContentFrequencyPenalty(TextBlock block, DocumentStats stats) {
+        int hash = block.getText().trim().hashCode();
+        int frequency = stats.lineHashFrequencies.getOrDefault(hash, 0);
+        if (frequency <= 1) return 1.0;
+
+        double freqRatio = (double) frequency / Math.max(1, stats.totalPages);
+        double clampedFreq = Math.max(0, Math.min(1, freqRatio / 0.3));
+        double charCount = block.getText().length();
+        return 1.0 - 0.5 * clampedFreq * (1.0 / Math.max(1.0, charCount * charCount));
     }
 
     private double getFontSizeFactor(TextBlock block, DocumentStats stats) {
@@ -393,14 +411,16 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         final double medianLineHeight;
         final double medianCharDensity;
         final int totalPages;
-        final int dominantHeadingCharPatternType; // Added for character pattern matching
+        final int dominantHeadingCharPatternType;
+        final Map<Integer, Integer> lineHashFrequencies; // For C-Factor
 
-        DocumentStats(Style dominantTextStyle, double medianLineHeight, double medianCharDensity, int totalPages, int dominantHeadingCharPatternType) {
+        DocumentStats(Style dominantTextStyle, double medianLineHeight, double medianCharDensity, int totalPages, int dominantHeadingCharPatternType, Map<Integer, Integer> lineHashFrequencies) {
             this.dominantTextStyle = dominantTextStyle;
             this.medianLineHeight = medianLineHeight;
             this.medianCharDensity = medianCharDensity;
             this.totalPages = totalPages;
             this.dominantHeadingCharPatternType = dominantHeadingCharPatternType;
+            this.lineHashFrequencies = lineHashFrequencies;
         }
     }
 
