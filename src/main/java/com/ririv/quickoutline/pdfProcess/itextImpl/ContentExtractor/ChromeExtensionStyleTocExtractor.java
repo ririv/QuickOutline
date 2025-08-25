@@ -20,22 +20,16 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             return Collections.emptyList();
         }
 
-        // The new algorithm is more self-contained and calculates its own baselines.
-        // It doesn't rely on a single 'threshold' parameter in the same way.
-
-        // 1. Aggregate lines into logical blocks
         List<TextBlock> blocks = aggregateLinesIntoBlocks(lines);
-
-        // 2. Perform global analysis to get document stats
         DocumentStats stats = analyzeDocument(blocks, totalPages);
-
-        // 3. Score and filter headings from blocks
         List<TextBlock> headings = findHeadings(blocks, stats);
 
-        // 4. Assign levels based on font size
-        Map<Style, Integer> styleLevels = assignLevelsToStyles(headings);
+        headings.sort(Comparator.comparingInt((TextBlock b) -> b.getLines().get(0).getPageNum())
+                .thenComparingDouble(b -> -b.getLines().get(0).getY()));
 
-        // 5. Build the final bookmark tree
+        headings = trimLeadingContent(headings);
+
+        Map<Style, Integer> styleLevels = assignLevelsToStyles(headings);
         return buildBookmarkTree(headings, styleLevels);
     }
 
@@ -52,13 +46,11 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             LineWithMetadata prevLine = lines.get(i - 1);
             LineWithMetadata currentLine = lines.get(i);
 
-            // Simple aggregation logic: merge if lines are close and have similar indentation and style.
-            // The real plugin logic is more complex, this is a faithful starting point.
             boolean sameStyle = prevLine.getStyle().equals(currentLine.getStyle());
             boolean closeVertically = (prevLine.getY() - currentLine.getY()) < (prevLine.getStyle().getFontSize() * 2.0);
-            boolean similarIndent = Math.abs(prevLine.getX() - currentLine.getX()) < 10.0; // 10pt tolerance
+            boolean similarIndent = Math.abs(prevLine.getX() - currentLine.getX()) < 10.0;
 
-            if (sameStyle && closeVertically && similarIndent) {
+            if (sameStyle && closeVertically && similarIndent && !currentLine.getTextContent().trim().matches("^\\d+$")) {
                 currentBlock.addLine(currentLine);
             } else {
                 blocks.add(currentBlock);
@@ -71,10 +63,8 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private DocumentStats analyzeDocument(List<TextBlock> blocks, int totalPages) {
-        // Simplified version of the plugin's analysis.
-        // It calculates the most frequent font style to use as the body style.
         Map<Style, Long> styleFrequencies = blocks.stream()
-                .filter(b -> b.getText().length() > 150) // Longer blocks are likely body text
+                .filter(b -> b.getText().length() > 150)
                 .flatMap(b -> b.getLines().stream())
                 .map(LineWithMetadata::getStyle)
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
@@ -87,38 +77,74 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return new DocumentStats(bodyStyle, totalPages);
     }
 
+    private double calculateBlockScore(TextBlock block, DocumentStats stats) {
+        String text = block.getText().trim();
+        Style blockStyle = block.getPrimaryStyle();
+        double relativeSize = blockStyle.getFontSize() / stats.bodyStyle.getFontSize();
+
+        double score = 0;
+        if (relativeSize > 1.1) score += (relativeSize - 1.1) * 25;
+        if (block.isBold()) score += 10;
+        if (text.length() < 120) score += 2;
+        if (text.length() < 80) score += 5;
+        if (text.length() < 50) score += 5;
+        if (NUMBERING_PATTERN.matcher(text).find()) score += 15;
+        if (text.length() > 5 && text.equals(text.toUpperCase()) && !text.matches("[A-Z]")) score += 10;
+        if (text.endsWith(".") || text.endsWith(":") || text.endsWith(",")) score -= 10;
+
+        return score;
+    }
+
     private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats) {
         List<HeadingCandidate> candidates = new ArrayList<>();
+        final int MAX_CANDIDATES = 200;
+        double lowestScoreInCandidates = Double.MAX_VALUE;
+        int lowestScoreIndex = -1;
 
         for (TextBlock block : blocks) {
-            double score = 0;
             String text = block.getText().trim();
             if (text.isEmpty() || PAGE_NUMBER_PATTERN.matcher(text).matches()) {
                 continue;
             }
 
-            Style blockStyle = block.getPrimaryStyle();
-            double relativeSize = blockStyle.getFontSize() / stats.bodyStyle.getFontSize();
+            double score = calculateBlockScore(block, stats);
 
-            // Scoring based on a simplified interpretation of the plugin's weighted factors
-            if (relativeSize > 1.15) score += (relativeSize - 1.15) * 20;
-            if (block.isBold()) score += 10;
-            if (text.length() < 100) score += 5;
-            if (text.length() < 50) score += 5;
-            if (NUMBERING_PATTERN.matcher(text).find()) score += 15;
-            if (text.endsWith(".") || text.endsWith(":") || text.endsWith(",")) score -= 10;
-
-            if (score > 5) { // This acts as our threshold
+            if (candidates.size() < MAX_CANDIDATES) {
                 candidates.add(new HeadingCandidate(block, score));
+                if (score < lowestScoreInCandidates) {
+                    lowestScoreInCandidates = score;
+                    lowestScoreIndex = candidates.size() - 1;
+                }
+            } else if (score > lowestScoreInCandidates) {
+                candidates.set(lowestScoreIndex, new HeadingCandidate(block, score));
+                lowestScoreInCandidates = Double.MAX_VALUE;
+                for (int i = 0; i < candidates.size(); i++) {
+                    if (candidates.get(i).getScore() < lowestScoreInCandidates) {
+                        lowestScoreInCandidates = candidates.get(i).getScore();
+                        lowestScoreIndex = i;
+                    }
+                }
             }
         }
 
-        // In a real scenario, we might use a dynamic threshold or keep the top N candidates.
-        // For this implementation, a fixed threshold is a good start.
         return candidates.stream()
-                .sorted(Comparator.comparingDouble(HeadingCandidate::getScore).reversed())
                 .map(HeadingCandidate::getBlock)
                 .collect(Collectors.toList());
+    }
+
+    private List<TextBlock> trimLeadingContent(List<TextBlock> headings) {
+        int firstRealHeadingIndex = -1;
+        for (int i = 0; i < headings.size(); i++) {
+            String text = headings.get(i).getText();
+            if (START_HEADING_PATTERN.matcher(text).find()) {
+                firstRealHeadingIndex = i;
+                break;
+            }
+        }
+        if (firstRealHeadingIndex != -1) {
+            return headings.subList(firstRealHeadingIndex, headings.size());
+        }
+        return headings;
     }
 
     private Map<Style, Integer> assignLevelsToStyles(List<TextBlock> headings) {
@@ -144,13 +170,11 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         for (TextBlock heading : headings) {
             int level = styleLevels.getOrDefault(heading.getPrimaryStyle(), -1);
             if (level != -1) {
-                // Create a dummy LineProfile to reuse HeadingInfo
                 LineProfile profile = new LineProfile(heading.getLines().get(0), 0);
                 headingInfos.add(new HeadingInfo(profile, level));
             }
         }
 
-        // Indentation adjustment
         for (int i = 1; i < headingInfos.size(); i++) {
             HeadingInfo prev = headingInfos.get(i - 1);
             HeadingInfo curr = headingInfos.get(i);
@@ -164,57 +188,26 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
                 .collect(Collectors.toList());
     }
 
-    // --- Helper classes for the new algorithm ---
-
     private static class TextBlock {
         private final List<LineWithMetadata> lines = new ArrayList<>();
-
-        void addLine(LineWithMetadata line) {
-            lines.add(line);
-        }
-
-        List<LineWithMetadata> getLines() {
-            return lines;
-        }
-
-        String getText() {
-            return lines.stream().map(LineWithMetadata::getTextContent).collect(Collectors.joining(" "));
-        }
-
-        Style getPrimaryStyle() {
-            return lines.isEmpty() ? new Style("Default", 10f) : lines.get(0).getStyle();
-        }
-
-        boolean isBold() {
-            return !lines.isEmpty() && getPrimaryStyle().getFontName().toLowerCase().contains("bold");
-        }
+        void addLine(LineWithMetadata line) { lines.add(line); }
+        List<LineWithMetadata> getLines() { return lines; }
+        String getText() { return lines.stream().map(LineWithMetadata::getTextContent).collect(Collectors.joining(" ")); }
+        Style getPrimaryStyle() { return lines.isEmpty() ? new Style("Default", 10f) : lines.get(0).getStyle(); }
+        boolean isBold() { return !lines.isEmpty() && getPrimaryStyle().getFontName().toLowerCase().contains("bold"); }
     }
 
     private static class DocumentStats {
         final Style bodyStyle;
         final int totalPages;
-
-        DocumentStats(Style bodyStyle, int totalPages) {
-            this.bodyStyle = bodyStyle;
-            this.totalPages = totalPages;
-        }
+        DocumentStats(Style bodyStyle, int totalPages) { this.bodyStyle = bodyStyle; this.totalPages = totalPages; }
     }
 
     private static class HeadingCandidate {
         private final TextBlock block;
         private final double score;
-
-        HeadingCandidate(TextBlock block, double score) {
-            this.block = block;
-            this.score = score;
-        }
-
-        TextBlock getBlock() {
-            return block;
-        }
-
-        double getScore() {
-            return score;
-        }
+        HeadingCandidate(TextBlock block, double score) { this.block = block; this.score = score; }
+        TextBlock getBlock() { return block; }
+        double getScore() { return score; }
     }
 }
