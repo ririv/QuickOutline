@@ -24,14 +24,14 @@ public class Preprocessor {
     }
 
     public void process(List<TextBlock> blocks, DocumentStats stats) {
-        // Apply filters that directly mark the block type.
+        // The order of these filters is important.
         headerFooterFilter.filter(blocks, stats);
-        skewedTextFilter.filter(blocks);
         bibliographyFilter.filter(blocks, stats);
-        tocLineFilter.filter(blocks);
+        skewedTextFilter.filter(blocks);
         formulaBlockFilter.filter(blocks);
+        tocLineFilter.filter(blocks);
 
-        // The caption extractor returns a list of elements to be marked.
+        // CaptionExtractor is last as it should not run on already classified blocks.
         List<CaptionExtractor.DiscoveredElement> captions = captionExtractor.extract(blocks);
         for (CaptionExtractor.DiscoveredElement caption : captions) {
             caption.block.type = caption.elementType;

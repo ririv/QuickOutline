@@ -22,8 +22,8 @@ public class FormulaBlockFilter {
 
     public void filter(List<TextBlock> blocks) {
         for (TextBlock block : blocks) {
-            if (isFormulaBySymbolDensity(block) || isFormulaByNumbering(block)) {
-                block.type = 12; // Mark as other filtered content
+            if (block.type == 0 && (isFormulaBySymbolDensity(block) || isFormulaByNumbering(block))) {
+                block.type = 13; // Mark as Formula/Equation
             }
         }
     }
@@ -33,7 +33,7 @@ public class FormulaBlockFilter {
         for (char c : block.getText().toCharArray()) {
             score += SYMBOL_WEIGHTS.getOrDefault(c, 0);
         }
-        return score >= 5;
+        return score >= 10; // Increased threshold for higher confidence
     }
 
     private boolean isFormulaByNumbering(TextBlock block) {

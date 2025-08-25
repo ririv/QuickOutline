@@ -14,6 +14,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction|\\s*Contents)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
+    private static final Pattern ABSTRACT_PATTERN = Pattern.compile("^\\s*(abstract|summary|摘要|要約)\\s*$", Pattern.CASE_INSENSITIVE);
     private static final int MAX_HEADING_CANDIDATES = 200;
 
     @Override
@@ -22,13 +23,17 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             return Collections.emptyList();
         }
 
-        List<TextBlock> allBlocks = aggregateLinesIntoBlocks(allLines, null, false);
+        List<TextBlock> allBlocks = aggregateLinesIntoBlocks(allLines);
         DocumentStats stats = analyzeDocument(allBlocks, totalPages);
         
         Preprocessor preprocessor = new Preprocessor();
         preprocessor.process(allBlocks, stats);
 
-        List<TextBlock> headings = findHeadings(allBlocks, stats, threshold);
+        findAndClassifyHeadings(allBlocks, stats, threshold);
+
+        List<TextBlock> headings = allBlocks.stream()
+                .filter(b -> b.type == 3 || b.type == 5 || b.type == 7 || b.type == 8)
+                .collect(Collectors.toList());
 
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
                 .thenComparingDouble(b -> -b.getPrimaryLine().getY()));
@@ -39,7 +44,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return buildBookmarkTree(headings, styleLevels);
     }
 
-    private List<TextBlock> aggregateLinesIntoBlocks(List<LineWithMetadata> lines, DocumentStats stats, boolean useRefinedLogic) {
+    private List<TextBlock> aggregateLinesIntoBlocks(List<LineWithMetadata> lines) {
         List<TextBlock> blocks = new ArrayList<>();
         if (lines.isEmpty()) return blocks;
 
@@ -47,7 +52,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
         for (int i = 1; i < lines.size(); i++) {
             LineWithMetadata currentLine = lines.get(i);
-            if (shouldMerge(currentBlock, currentLine, stats, useRefinedLogic)) {
+            if (shouldMerge(currentBlock, currentLine)) {
                 currentBlock.addLine(currentLine);
             } else {
                 blocks.add(currentBlock);
@@ -58,45 +63,28 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return blocks;
     }
 
-    private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine, DocumentStats stats, boolean useRefinedLogic) {
-        if (!useRefinedLogic || stats == null) {
-            LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
-            if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
-            double verticalGap = lastLine.getY() - nextLine.getY();
-            return verticalGap <= lastLine.getStyle().getFontSize() * 1.8;
-        }
-
+    private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine) {
         LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
         if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
 
         double verticalGap = lastLine.getY() - nextLine.getY();
-        double threshold = calculateMergeThreshold(block, new TextBlock(nextLine), stats);
+        if (verticalGap > lastLine.getStyle().getFontSize() * 1.8) return false;
 
-        return verticalGap <= threshold;
-    }
+        if (!lastLine.getStyle().equals(nextLine.getStyle())) return false;
 
-    private double calculateMergeThreshold(TextBlock b1, TextBlock b2, DocumentStats stats) {
-        float b1Height = b1.getHeight();
-        int b1Lines = b1.getLines().size();
-        if (b1Lines == 0) return 0;
-        float b1FontSize = b1.getPrimaryStyle().getFontSize();
+        if (Math.abs(lastLine.getX() - nextLine.getX()) > 5.0) return false;
 
-        double r = (Math.max(1.3 * (b1Height / b1Lines), stats.medianLineHeight) + 1.3 * b1FontSize) / 2.0;
+        String prevText = lastLine.getTextContent().trim();
+        if (prevText.endsWith(".") || prevText.endsWith("?") || prevText.endsWith("!") || prevText.endsWith(":")) return false;
 
-        boolean similarAlignment = Math.abs(b1.getX() - b2.getX()) < 2.0 && Math.abs(b1.getWidth() - b2.getWidth()) < 10.0;
-        if (similarAlignment) {
-            r *= 1.3;
+        String nextText = nextLine.getTextContent().trim();
+        if (nextText.isEmpty() || NUMBERING_PATTERN.matcher(nextText).matches()) return false;
+
+        if (!Character.isLowerCase(nextText.charAt(0))) {
+            return prevText.length() <= 60;
         }
 
-        if (b1.getCharPattern().getPatternType() != b2.getCharPattern().getPatternType()) {
-            r /= 1.5;
-        }
-
-        if (NUMBERING_PATTERN.matcher(b2.getText()).matches()) {
-             r /= 1.3;
-        }
-
-        return r;
+        return true;
     }
 
     private DocumentStats analyzeDocument(List<TextBlock> blocks, int totalPages) {
@@ -162,7 +150,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages, dominantHeadingPatternType, lineHashFrequencies);
     }
 
-    private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
+    private void findAndClassifyHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
         PriorityQueue<HeadingCandidate> candidates = new PriorityQueue<>(Comparator.comparingDouble(HeadingCandidate::getScore));
         TextBlock previousBlock = null;
 
@@ -191,14 +179,32 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             previousBlock = block;
         }
 
-        return candidates.stream()
-                .map(HeadingCandidate::getBlock)
-                .collect(Collectors.toList());
+        // Classify the best candidates
+        for (HeadingCandidate candidate : candidates) {
+            classifyHeading(candidate.getBlock(), stats);
+        }
+    }
+
+    private void classifyHeading(TextBlock block, DocumentStats stats) {
+        String text = block.getText().trim();
+        if (ABSTRACT_PATTERN.matcher(text).matches()) {
+            block.type = 5; // Abstract
+            return;
+        }
+
+        if (block.getPrimaryLine().getPageNum() == 1 && block.getPrimaryStyle().getFontSize() > stats.dominantTextStyle.getFontSize() + 4) {
+             block.type = 3; // Document Title
+             return;
+        }
+        
+        // Default to major heading type
+        block.type = 7;
     }
 
     private double calculateBlockScore(TextBlock block, TextBlock previousBlock, DocumentStats stats) {
         double score = 1.0;
 
+        score *= getTypeBonus(block); // Use the pre-classified type as a scoring factor
         score *= getFontSizeFactor(block, stats);
         score *= getLengthPenalty(block);
         score *= getWidthPenalty(block);
@@ -214,6 +220,13 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         score *= getContentFrequencyPenalty(block, stats);
 
         return score;
+    }
+
+    private double getTypeBonus(TextBlock block) {
+        // This is a new factor based on the pre-classification.
+        // We currently don't have pre-classification for headings, so this is a placeholder.
+        // In a fuller implementation, a block might be pre-identified as a potential heading type.
+        return 1.0;
     }
 
     private double getTitleKeywordBonus(TextBlock previousBlock) {
