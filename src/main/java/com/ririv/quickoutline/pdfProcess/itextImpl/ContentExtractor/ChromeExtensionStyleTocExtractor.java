@@ -21,8 +21,10 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             return Collections.emptyList();
         }
 
-        List<TextBlock> blocks = aggregateLinesIntoBlocks(lines);
-        DocumentStats stats = analyzeDocument(blocks, totalPages);
+        List<TextBlock> initialBlocks = aggregateLinesIntoBlocks(lines, null, false);
+        DocumentStats stats = analyzeDocument(initialBlocks, totalPages);
+        List<TextBlock> blocks = aggregateLinesIntoBlocks(lines, stats, true);
+
         List<TextBlock> headings = findHeadings(blocks, stats, threshold);
 
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
@@ -34,7 +36,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return buildBookmarkTree(headings, styleLevels);
     }
 
-    private List<TextBlock> aggregateLinesIntoBlocks(List<LineWithMetadata> lines) {
+    private List<TextBlock> aggregateLinesIntoBlocks(List<LineWithMetadata> lines, DocumentStats stats, boolean useRefinedLogic) {
         List<TextBlock> blocks = new ArrayList<>();
         if (lines.isEmpty()) return blocks;
 
@@ -42,7 +44,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
         for (int i = 1; i < lines.size(); i++) {
             LineWithMetadata currentLine = lines.get(i);
-            if (shouldMerge(currentBlock, currentLine)) {
+            if (shouldMerge(currentBlock, currentLine, stats, useRefinedLogic)) {
                 currentBlock.addLine(currentLine);
             } else {
                 blocks.add(currentBlock);
@@ -53,27 +55,29 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return blocks;
     }
 
-    private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine) {
+    private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine, DocumentStats stats, boolean useRefinedLogic) {
         LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
         if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
 
         double verticalGap = lastLine.getY() - nextLine.getY();
-        if (verticalGap > lastLine.getStyle().getFontSize() * 1.8) return false;
-
-        if (!lastLine.getStyle().equals(nextLine.getStyle())) {
-            if (!lastLine.getStyle().getFontName().equals(nextLine.getStyle().getFontName()) ||
-                Math.abs(lastLine.getStyle().getFontSize() - nextLine.getStyle().getFontSize()) > 0.5) {
-                return false;
-            }
+        double dynamicThreshold = lastLine.getStyle().getFontSize() * 1.8;
+        if (useRefinedLogic && stats != null) {
+             dynamicThreshold = Math.max(dynamicThreshold, stats.medianLineHeight * 1.3);
         }
+
+        if (verticalGap > dynamicThreshold) return false;
+
+        if (!lastLine.getStyle().equals(nextLine.getStyle())) return false;
 
         if (Math.abs(lastLine.getX() - nextLine.getX()) > 5.0) return false;
 
         String prevText = lastLine.getTextContent().trim();
-        if (prevText.endsWith(".") || prevText.endsWith("?") || prevText.endsWith("!")) return false;
+        if (prevText.endsWith(".") || prevText.endsWith("?") || prevText.endsWith("!") || prevText.endsWith(":")) return false;
 
         String nextText = nextLine.getTextContent().trim();
-        if (nextText.isEmpty() || !Character.isLowerCase(nextText.charAt(0))) {
+        if (nextText.isEmpty() || NUMBERING_PATTERN.matcher(nextText).matches()) return false;
+
+        if (!Character.isLowerCase(nextText.charAt(0))) {
             return prevText.length() <= 60;
         }
 
@@ -141,28 +145,101 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private double calculateBlockScore(TextBlock block, DocumentStats stats) {
-        String text = block.getText().trim();
-        Style blockStyle = block.getPrimaryStyle();
-        double relativeSize = blockStyle.getFontSize() / stats.dominantTextStyle.getFontSize();
-
         double score = 1.0;
-        if (relativeSize > 1.1) score *= (1 + (relativeSize - 1.1) * 2.0);
-        if (block.isBold()) score *= 1.5;
-        if (text.length() < 80) score *= 1.2;
-        if (text.length() < 40) score *= 1.2;
-        if (NUMBERING_PATTERN.matcher(text).find()) score *= 1.8;
-        if (text.length() > 5 && text.equals(text.toUpperCase()) && !text.matches("[A-Z]")) score *= 1.4;
 
-        if (block.getHeight() > 0) {
-            double charDensity = (double) text.length() / block.getHeight();
-            if (charDensity < stats.medianCharDensity * 0.8) {
-                score *= 1.2;
-            }
-        }
-
-        if (text.endsWith(".")) score *= 0.5;
+        score *= getFontSizeFactor(block, stats);
+        score *= getLengthPenalty(block);
+        score *= getWidthPenalty(block);
+        score *= getAlignmentBonus(block);
+        score *= getPunctuationPenalty(block);
+        score *= getPagePositionBonus(block, stats);
+        score *= getFontDeviationBonus(block, stats);
+        score *= getLineContinuityBonus(block);
+        score *= getKeywordBonus(block);
+        score *= getSpecialCharPenalty(block);
+        score *= getCharacterTypeBonus(block);
 
         return score;
+    }
+
+    private double getFontSizeFactor(TextBlock block, DocumentStats stats) {
+        double relativeSize = block.getPrimaryStyle().getFontSize() / stats.dominantTextStyle.getFontSize();
+        if (relativeSize > 1.1) {
+            return 1.0 + (relativeSize - 1.1) * 2.0;
+        }
+        return 1.0;
+    }
+
+    private double getLengthPenalty(TextBlock block) {
+        int len = block.getText().length();
+        if (len > 150) return 0.5;
+        if (len > 80) return 0.8;
+        if (len < 10) return 1.2;
+        return 1.0;
+    }
+
+    private double getWidthPenalty(TextBlock block) {
+        double pageWidth = block.getPrimaryLine().getPageSize().getWidth();
+        if (pageWidth <= 0) return 1.0;
+        double relativeWidth = block.getPrimaryLine().getWidth() / pageWidth;
+        return Math.max(0.1, 1.0 - (relativeWidth * relativeWidth));
+    }
+
+    private double getAlignmentBonus(TextBlock block) {
+        float lineX = block.getPrimaryLine().getX();
+        float lineWidth = block.getPrimaryLine().getWidth();
+        float pageWidth = block.getPrimaryLine().getPageSize().getWidth();
+        float centeredness = Math.abs((lineX + lineWidth / 2) - (pageWidth / 2));
+        if (centeredness < pageWidth * 0.1) { // Within 10% of center
+            return 1.5;
+        }
+        return 1.0;
+    }
+
+    private double getPunctuationPenalty(TextBlock block) {
+        String text = block.getText().trim();
+        long punctuationCount = text.chars().filter(c -> ".?!,;:".indexOf(c) >= 0).count();
+        double ratio = (double) punctuationCount / text.length();
+        return Math.max(0.1, 1.0 - (9 * ratio * ratio));
+    }
+
+    private double getPagePositionBonus(TextBlock block, DocumentStats stats) {
+        double relativePosition = block.getPrimaryLine().getY() / block.getPrimaryLine().getPageSize().getHeight();
+        return Math.max(0.1, relativePosition);
+    }
+
+    private double getFontDeviationBonus(TextBlock block, DocumentStats stats) {
+        double size = block.getPrimaryStyle().getFontSize();
+        double deviation = Math.abs(size - stats.dominantTextStyle.getFontSize());
+        return 1.0 + (deviation / stats.dominantTextStyle.getFontSize());
+    }
+
+    private double getLineContinuityBonus(TextBlock block) {
+        return block.getLines().size() == 1 ? 1.2 : 0.8;
+    }
+
+    private double getKeywordBonus(TextBlock block) {
+        String text = block.getText().toLowerCase();
+        if (text.contains("abstract") || text.contains("introduction") || text.contains("conclusion")) {
+            return 2.0;
+        }
+        if (text.contains("chapter") || text.contains("section")) {
+            return 1.5;
+        }
+        return 1.0;
+    }
+
+    private double getSpecialCharPenalty(TextBlock block) {
+        long atCount = block.getText().chars().filter(c -> c == '@').count();
+        return 1.0 / ((1.0 + atCount) * (1.0 + atCount));
+    }
+
+    private double getCharacterTypeBonus(TextBlock block) {
+        String text = block.getText().trim();
+        if (text.length() > 4 && text.equals(text.toUpperCase()) && text.matches(".*[A-Z].*")) {
+            return 1.5;
+        }
+        return 1.0;
     }
 
     private List<TextBlock> trimLeadingContent(List<TextBlock> headings) {

@@ -61,6 +61,8 @@ public class ItextContentExtractor {
             StringBuilder lineTextBuilder = new StringBuilder();
             lineTextBuilder.append(sortedChunks.get(0).getText());
 
+            TextChunk lastChunk = sortedChunks.get(0);
+
             for (int i = 1; i < sortedChunks.size(); i++) {
                 TextChunk prevChunk = sortedChunks.get(i - 1);
                 TextChunk currentChunk = sortedChunks.get(i);
@@ -70,14 +72,16 @@ public class ItextContentExtractor {
                     lineTextBuilder.append(" ");
                 }
                 lineTextBuilder.append(currentChunk.getText());
+                lastChunk = currentChunk;
             }
             String lineText = lineTextBuilder.toString();
 
             if (lineText.trim().isEmpty()) continue;
 
             TextChunk firstChunk = sortedChunks.get(0);
+            float width = (lastChunk.getX() + lastChunk.getWidth()) - firstChunk.getX();
             Style style = new Style(firstChunk.getFontName(), firstChunk.getFontSize());
-            lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), pageSize));
+            lines.add(new LineWithMetadata(lineText, style, pageNum, firstChunk.getX(), entry.getKey(), width, pageSize));
         }
     }
 }

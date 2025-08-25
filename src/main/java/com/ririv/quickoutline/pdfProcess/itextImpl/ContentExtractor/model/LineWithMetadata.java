@@ -6,14 +6,16 @@ public class LineWithMetadata {
     private final int pageNum;
     private final float x;
     private final float y;
+    private final float width;
     private final com.itextpdf.kernel.geom.Rectangle pageSize;
 
-    public LineWithMetadata(String t, Style s, int p, float x, float y, com.itextpdf.kernel.geom.Rectangle ps) {
+    public LineWithMetadata(String t, Style s, int p, float x, float y, float width, com.itextpdf.kernel.geom.Rectangle ps) {
         this.textContent = t;
         this.style = s;
         this.pageNum = p;
         this.x = x;
         this.y = y;
+        this.width = width;
         this.pageSize = ps;
     }
 
@@ -22,5 +24,6 @@ public class LineWithMetadata {
     public int getPageNum() { return pageNum; }
     public float getX() { return x; }
     public float getY() { return y; }
+    public float getWidth() { return width; }
     public com.itextpdf.kernel.geom.Rectangle getPageSize() { return pageSize; }
 }
