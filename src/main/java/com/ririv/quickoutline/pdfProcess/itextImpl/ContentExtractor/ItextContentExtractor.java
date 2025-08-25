@@ -18,12 +18,10 @@ import java.util.stream.Collectors;
 public class ItextContentExtractor {
 
     private final PdfDocument pdfDocument;
-    private final double threshold;
     private final HeuristicTocExtractor algorithm;
 
-    public ItextContentExtractor(PdfDocument pdfDocument, double threshold, HeuristicTocExtractor algorithm) {
+    public ItextContentExtractor(PdfDocument pdfDocument, HeuristicTocExtractor algorithm) {
         this.pdfDocument = pdfDocument;
-        this.threshold = threshold;
         this.algorithm = algorithm;
     }
 
@@ -32,7 +30,8 @@ public class ItextContentExtractor {
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }
-        return algorithm.extract(lines, pdfDocument.getNumberOfPages(), threshold);
+        // The threshold is now handled internally by the algorithm implementation
+        return algorithm.extract(lines, pdfDocument.getNumberOfPages());
     }
 
     private List<LineWithMetadata> extractLinesWithMetadata() {

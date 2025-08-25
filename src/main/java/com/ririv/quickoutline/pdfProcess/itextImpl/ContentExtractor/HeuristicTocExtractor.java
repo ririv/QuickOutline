@@ -6,5 +6,5 @@ import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.LineWi
 import java.util.List;
 
 public interface HeuristicTocExtractor {
-    List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages, double threshold);
+    List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages);
 }

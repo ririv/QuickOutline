@@ -15,7 +15,9 @@ public class LegacyTocExtractor implements HeuristicTocExtractor {
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
 
     @Override
-    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages, double threshold) {
+    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages) {
+        // The legacy algorithm depends on a threshold. We'll use a default internal one.
+        double threshold = 10.0; // Default threshold
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }

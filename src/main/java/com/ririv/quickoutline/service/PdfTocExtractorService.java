@@ -37,10 +37,8 @@ public class PdfTocExtractorService {
    public Bookmark extractFromContent(String pdfPath, double threshold) {
        try {
            PdfDocument pdfDoc = new PdfDocument(new PdfReader(pdfPath));
-           // Instantiate the desired implementation
            HeuristicTocExtractor algorithm = new ChromeExtensionStyleTocExtractor();
-           // Inject it into the extractor
-           ItextContentExtractor tocExtractor = new ItextContentExtractor(pdfDoc, threshold, algorithm);
+           ItextContentExtractor tocExtractor = new ItextContentExtractor(pdfDoc, algorithm);
            List<Bookmark> bookmarks = tocExtractor.extract();
            pdfDoc.close();
            return Bookmark.convertListToBookmarkTree(bookmarks);
