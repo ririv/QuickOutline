@@ -10,20 +10,23 @@ public class Preprocessor {
 
     private final TocLineFilter tocLineFilter;
     private final HeaderFooterFilter headerFooterFilter;
+    private final CaptionFilter captionFilter;
     private final SkewedTextFilter skewedTextFilter;
     private final BibliographyFilter bibliographyFilter;
 
     public Preprocessor() {
         this.tocLineFilter = new TocLineFilter();
         this.headerFooterFilter = new HeaderFooterFilter();
+        this.captionFilter = new CaptionFilter();
         this.skewedTextFilter = new SkewedTextFilter();
         this.bibliographyFilter = new BibliographyFilter();
     }
 
     public List<TextBlock> process(List<TextBlock> blocks, DocumentStats stats) {
-        // Apply filters in sequence. Note: these filters modify the block's isFiltered state.
+        // Apply filters in sequence. Each filter sets the `isFiltered` flag on the blocks.
         tocLineFilter.filter(blocks);
         headerFooterFilter.filter(blocks, stats);
+        captionFilter.filter(blocks);
         skewedTextFilter.filter(blocks);
         bibliographyFilter.filter(blocks, stats);
 
