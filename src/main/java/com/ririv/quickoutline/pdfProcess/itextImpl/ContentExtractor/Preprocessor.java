@@ -24,17 +24,19 @@ public class Preprocessor {
 
     public List<TextBlock> process(List<TextBlock> blocks, DocumentStats stats) {
         // Apply filters in sequence. 
-        // The first filters modify the block's isFiltered state directly.
-        tocLineFilter.filter(blocks);
         headerFooterFilter.filter(blocks, stats);
         skewedTextFilter.filter(blocks);
         bibliographyFilter.filter(blocks, stats);
-
-        // The caption extractor returns a list of blocks to be filtered.
+        
+        // These filters are slightly different. TocLineFilter should run before others that might depend on page numbers.
+        // CaptionExtractor returns a list of blocks to be filtered.
         List<TextBlock> captionBlocks = captionExtractor.extract(blocks);
         for (TextBlock block : captionBlocks) {
             block.setFiltered(true);
         }
+        // TocLineFilter is run last as it can sometimes misidentify formatted content.
+        tocLineFilter.filter(blocks);
+
 
         // Return a new list containing only the blocks that were not filtered out.
         return blocks.stream()
