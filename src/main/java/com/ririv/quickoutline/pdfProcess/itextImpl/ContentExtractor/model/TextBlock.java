@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class TextBlock {
+    public int type = 0; // 0: default, 1: header, 2: footer, 4: figure, 5: table, 9: toc, 10: bib, 12: other
     private final List<LineWithMetadata> lines = new ArrayList<>();
     private String cachedText = null;
     private CharacterPattern charPattern = null;
-    private boolean isFiltered = false;
 
     public TextBlock(LineWithMetadata initialLine) { addLine(initialLine); }
     public void addLine(LineWithMetadata line) {
@@ -49,13 +49,5 @@ public class TextBlock {
     public double getSkew() {
         if (lines.isEmpty()) return 0.0;
         return lines.stream().mapToDouble(LineWithMetadata::getSkew).average().orElse(0.0);
-    }
-
-    public boolean isFiltered() {
-        return isFiltered;
-    }
-
-    public void setFiltered(boolean filtered) {
-        isFiltered = filtered;
     }
 }

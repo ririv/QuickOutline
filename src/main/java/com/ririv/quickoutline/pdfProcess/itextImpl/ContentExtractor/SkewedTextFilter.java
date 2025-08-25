@@ -12,7 +12,7 @@ public class SkewedTextFilter {
     public void filter(List<TextBlock> blocks) {
         for (TextBlock block : blocks) {
             if (block.getSkew() > SKEW_THRESHOLD) {
-                block.setFiltered(true);
+                block.type = 12; // Mark as other filtered content
             }
         }
     }

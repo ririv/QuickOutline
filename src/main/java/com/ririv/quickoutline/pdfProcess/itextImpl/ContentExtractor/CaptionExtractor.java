@@ -9,17 +9,17 @@ import java.util.regex.Pattern;
 
 public class CaptionExtractor {
 
-    // A more comprehensive, multi-lingual keyword list
     private static final Pattern CAPTION_KEYWORD_PATTERN = Pattern.compile(
             "^\\s*(figure|fig\\.|table|tbl\\.|chart|graph|scheme|plate|diagram|图|表|図|グラフ)", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern NUMBER_PATTERN = Pattern.compile("^\\s*([\\d.a-zA-Z]+)");
 
-    private static class DiscoveredElement {
-        final String id;
-        final int elementType;
-        final TextBlock block;
-        final String remainingText;
+    // Must be public static to be accessible by Preprocessor
+    public static class DiscoveredElement {
+        public final String id;
+        public final int elementType;
+        public final TextBlock block;
+        public final String remainingText;
 
         DiscoveredElement(String id, int elementType, TextBlock block, String remainingText) {
             this.id = id;
@@ -29,23 +29,11 @@ public class CaptionExtractor {
         }
     }
 
-    // This method will be expanded later to include Phase 2 (Geometric Search)
-    public List<TextBlock> extract(List<TextBlock> blocks) {
-        List<DiscoveredElement> candidates = findPotentialCaptions(blocks);
-        
-        // For now, we will consider all candidates found in phase 1 as valid.
-        // The geometric association logic will be added in a future step.
-        List<TextBlock> confirmedCaptions = new ArrayList<>();
-        for (DiscoveredElement candidate : candidates) {
-            confirmedCaptions.add(candidate.block);
-        }
-        return confirmedCaptions;
-    }
-
-    private List<DiscoveredElement> findPotentialCaptions(List<TextBlock> blocks) {
+    public List<DiscoveredElement> extract(List<TextBlock> blocks) {
         List<DiscoveredElement> candidates = new ArrayList<>();
         for (TextBlock block : blocks) {
-            if (block.isFiltered() || block.getText().trim().isEmpty()) {
+            // Check the new `type` field instead of the old `isFiltered()`
+            if (block.type != 0 || block.getText().trim().isEmpty()) {
                 continue;
             }
 
@@ -60,7 +48,6 @@ public class CaptionExtractor {
                     remainingText = remainingText.substring(numberMatcher.end());
                 }
 
-                // Simple element type for now. 4 for Figure-like, 5 for Table-like.
                 int elementType = keywordMatcher.group(1).toLowerCase().startsWith("fig") ? 4 : 5;
                 
                 candidates.add(new DiscoveredElement(elementId, elementType, block, remainingText.trim()));

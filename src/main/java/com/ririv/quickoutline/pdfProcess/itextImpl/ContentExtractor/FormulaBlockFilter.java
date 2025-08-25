@@ -23,7 +23,7 @@ public class FormulaBlockFilter {
     public void filter(List<TextBlock> blocks) {
         for (TextBlock block : blocks) {
             if (isFormulaBySymbolDensity(block) || isFormulaByNumbering(block)) {
-                block.setFiltered(true);
+                block.type = 12; // Mark as other filtered content
             }
         }
     }

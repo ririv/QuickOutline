@@ -4,7 +4,6 @@ import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.Docume
 import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextBlock;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class Preprocessor {
 
@@ -13,6 +12,7 @@ public class Preprocessor {
     private final SkewedTextFilter skewedTextFilter;
     private final BibliographyFilter bibliographyFilter;
     private final CaptionExtractor captionExtractor;
+    private final FormulaBlockFilter formulaBlockFilter;
 
     public Preprocessor() {
         this.tocLineFilter = new TocLineFilter();
@@ -20,27 +20,21 @@ public class Preprocessor {
         this.skewedTextFilter = new SkewedTextFilter();
         this.bibliographyFilter = new BibliographyFilter();
         this.captionExtractor = new CaptionExtractor();
+        this.formulaBlockFilter = new FormulaBlockFilter();
     }
 
-    public List<TextBlock> process(List<TextBlock> blocks, DocumentStats stats) {
-        // Apply filters in sequence. 
+    public void process(List<TextBlock> blocks, DocumentStats stats) {
+        // Apply filters that directly mark the block type.
         headerFooterFilter.filter(blocks, stats);
         skewedTextFilter.filter(blocks);
         bibliographyFilter.filter(blocks, stats);
-        
-        // These filters are slightly different. TocLineFilter should run before others that might depend on page numbers.
-        // CaptionExtractor returns a list of blocks to be filtered.
-        List<TextBlock> captionBlocks = captionExtractor.extract(blocks);
-        for (TextBlock block : captionBlocks) {
-            block.setFiltered(true);
-        }
-        // TocLineFilter is run last as it can sometimes misidentify formatted content.
         tocLineFilter.filter(blocks);
+        formulaBlockFilter.filter(blocks);
 
-
-        // Return a new list containing only the blocks that were not filtered out.
-        return blocks.stream()
-                .filter(block -> !block.isFiltered())
-                .collect(Collectors.toList());
+        // The caption extractor returns a list of elements to be marked.
+        List<CaptionExtractor.DiscoveredElement> captions = captionExtractor.extract(blocks);
+        for (CaptionExtractor.DiscoveredElement caption : captions) {
+            caption.block.type = caption.elementType;
+        }
     }
 }

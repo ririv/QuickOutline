@@ -30,7 +30,7 @@ public class BibliographyFilter {
         // If a header is found, filter everything after it.
         if (bibliographyStartBlock != -1) {
             for (int i = bibliographyStartBlock; i < blocks.size(); i++) {
-                blocks.get(i).setFiltered(true);
+                blocks.get(i).type = 10;
             }
             return; // Stop further processing
         }
@@ -42,7 +42,7 @@ public class BibliographyFilter {
             if (isBibliographyByHeuristics(block.getText())) {
                 // Once we find one, assume the rest is also bibliography
                 for (int j = i; j < blocks.size(); j++) {
-                    blocks.get(j).setFiltered(true);
+                    blocks.get(j).type = 10;
                 }
                 break; 
             }

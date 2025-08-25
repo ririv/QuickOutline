@@ -3,6 +3,7 @@ package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.*;
 
+import java.awt.geom.Rectangle2D;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -16,25 +17,19 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     private static final int MAX_HEADING_CANDIDATES = 200;
 
     @Override
-    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages, double threshold) {
-        if (lines.isEmpty()) {
+    public List<Bookmark> extract(List<LineWithMetadata> allLines, int totalPages, double threshold) {
+        if (allLines.isEmpty()) {
             return Collections.emptyList();
         }
 
-        // Step 1: Aggregate lines into blocks
-        List<TextBlock> allBlocks = aggregateLinesIntoBlocks(lines, null, false);
-
-        // Step 2: Perform global statistical analysis ONCE on the raw blocks to get basic info.
+        List<TextBlock> allBlocks = aggregateLinesIntoBlocks(allLines, null, false);
         DocumentStats stats = analyzeDocument(allBlocks, totalPages);
-
-        // Step 3: Pre-process the blocks to filter out non-content elements.
+        
         Preprocessor preprocessor = new Preprocessor();
-        List<TextBlock> contentBlocks = preprocessor.process(allBlocks, stats);
+        preprocessor.process(allBlocks, stats);
 
-        // Step 4: Find headings from the clean, content-only blocks.
-        List<TextBlock> headings = findHeadings(contentBlocks, stats, threshold);
+        List<TextBlock> headings = findHeadings(allBlocks, stats, threshold);
 
-        // Step 5: Build the final tree structure.
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
                 .thenComparingDouble(b -> -b.getPrimaryLine().getY()));
 
@@ -144,6 +139,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
         List<TextBlock> preliminaryHeadings = new ArrayList<>();
         for (TextBlock block : blocks) {
+            if(block.type != 0) continue;
             double preliminaryScore = 1.0;
             double relativeSize = block.getPrimaryStyle().getFontSize() / dominantStyle.getFontSize();
             if (relativeSize > 1.1) preliminaryScore *= 2.0;
@@ -171,6 +167,11 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         TextBlock previousBlock = null;
 
         for (TextBlock block : blocks) {
+            if (block.type != 0) { // Only process unclassified blocks
+                previousBlock = block;
+                continue;
+            }
+
             String text = block.getText().trim();
             if (text.isEmpty() || PAGE_NUMBER_PATTERN.matcher(text).matches() || text.length() > 250) {
                 previousBlock = block;
