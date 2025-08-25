@@ -1,6 +1,7 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor;
 
 import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.DocumentStats;
+import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.LineWithMetadata;
 import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.Style;
 import com.ririv.quickoutline.pdfProcess.itextImpl.ContentExtractor.model.TextBlock;
 
@@ -13,128 +14,139 @@ import java.util.regex.Pattern;
 public class HeaderFooterFilter {
 
     private static final Pattern COPYRIGHT_PATTERN = Pattern.compile("copyright|\\u00a9", Pattern.CASE_INSENSITIVE);
-    private static final Pattern PAGE_NUMBER_LIKE_PATTERN = Pattern.compile("^(page\\s*)?-?\\s*\\d+\\s*-?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FIGURE_TABLE_PATTERN = Pattern.compile("^(figure|table|fig\\.|tbl\\.)", Pattern.CASE_INSENSITIVE);
 
-    private static class HeaderFooterProfile {
-        final Style style;
-        final boolean isHeader;
-        final String generalizedText;
-        double maxProminence = 0;
-        long totalChars = 0;
-        int count = 0;
-
-        HeaderFooterProfile(TextBlock block, boolean isHeader) {
-            this.style = block.getPrimaryStyle();
-            this.isHeader = isHeader;
-            this.generalizedText = generalize(block.getText());
-            updateWith(block);
-        }
-
-        private String generalize(String text) {
-            return text.replaceAll("\\d+", "#N#");
-        }
-
-        void updateWith(TextBlock block) {
-            this.count++;
-            this.totalChars += block.getText().length();
-            this.maxProminence = Math.max(this.maxProminence, calculateProminence(block));
-        }
-
-        private double calculateProminence(TextBlock block) {
-            double score = block.getPrimaryStyle().getFontSize();
-            if (block.isBold()) {
-                score += 2;
-            }
-            return score;
-        }
-
-        String getKey() {
-            return style.toString() + "|" + isHeader + "|" + generalizedText;
-        }
-
-        boolean matches(TextBlock block, boolean isHeader) {
-            return this.isHeader == isHeader &&
-                   this.style.equals(block.getPrimaryStyle()) &&
-                   this.generalizedText.equals(generalize(block.getText()));
-        }
+    private static class PageCandidate {
+        final List<TextBlock> blocks = new ArrayList<>();
+        TextBlock firstCandidate = null;
     }
 
-    public void filter(List<TextBlock> blocks, DocumentStats stats) {
-        if (blocks.isEmpty() || stats.totalPages < 3) {
+    public void filter(List<TextBlock> allBlocks, DocumentStats stats) {
+        if (allBlocks.isEmpty() || stats.totalPages < 5) {
             return;
         }
 
-        Map<String, HeaderFooterProfile> profiles = new HashMap<>();
-        double headerYThreshold = stats.totalPages > 0 ? blocks.get(0).getPrimaryLine().getPageSize().getHeight() * 0.90 : 0;
-        double footerYThreshold = stats.totalPages > 0 ? blocks.get(0).getPrimaryLine().getPageSize().getHeight() * 0.10 : 0;
+        Map<String, List<TextBlock>> potentialRepetitiveLines = new HashMap<>();
+        Map<String, Integer> fontStyleOccurrences = new HashMap<>();
+        List<PageCandidate> candidatesByPage = new ArrayList<>();
 
-        // Pass 1: Learn profiles
-        for (TextBlock block : blocks) {
-            float y = block.getY();
-            boolean isHeader = y > headerYThreshold;
-            boolean isFooter = y < footerYThreshold;
+        // Pass 1: Collect candidates and features
+        collectCandidates(allBlocks, stats, potentialRepetitiveLines, fontStyleOccurrences, candidatesByPage);
 
-            if (isHeader || isFooter) {
-                if (block.getText().trim().length() < 150) {
-                    HeaderFooterProfile profile = new HeaderFooterProfile(block, isHeader);
-                    profiles.compute(profile.getKey(), (k, v) -> {
-                        if (v == null) return profile;
-                        v.updateWith(block);
-                        return v;
-                    });
+        // Pass 2: Decide and mark based on repetition and feature frequency
+        decideAndMark(allBlocks, stats, potentialRepetitiveLines, fontStyleOccurrences, candidatesByPage);
+    }
+
+    private void collectCandidates(List<TextBlock> allBlocks, DocumentStats stats, Map<String, List<TextBlock>> potentialRepetitiveLines, Map<String, Integer> fontStyleOccurrences, List<PageCandidate> candidatesByPage) {
+        for (int i = 0; i < stats.totalPages; i++) {
+            candidatesByPage.add(new PageCandidate());
+        }
+
+        for (TextBlock block : allBlocks) {
+            if (block.getLines().isEmpty()) continue;
+
+            int pageIndex = block.getPrimaryLine().getPageNum() - 1;
+            PageCandidate pageCandidates = candidatesByPage.get(pageIndex);
+
+            if (isLikelyHeaderOrFooter(block, stats)) {
+                pageCandidates.blocks.add(block);
+                if (pageCandidates.firstCandidate == null) {
+                    pageCandidates.firstCandidate = block;
                 }
-            }
-        }
 
-        // Identify confirmed header/footer profiles using a set of heuristic rules
-        List<HeaderFooterProfile> confirmedProfiles = new ArrayList<>();
-        for (HeaderFooterProfile profile : profiles.values()) {
-            if (isConfirmedHeaderFooter(profile, stats)) {
-                confirmedProfiles.add(profile);
-            }
-        }
+                String normalizedText = generalize(block.getText());
+                potentialRepetitiveLines.computeIfAbsent(normalizedText, k -> new ArrayList<>()).add(block);
 
-        // Pass 2: Filter blocks based on confirmed profiles
-        for (TextBlock block : blocks) {
-            if (block.isFiltered()) continue;
-
-            boolean isHeader = block.getY() > headerYThreshold;
-            boolean isFooter = block.getY() < footerYThreshold;
-
-            if (isHeader || isFooter) {
-                for (HeaderFooterProfile profile : confirmedProfiles) {
-                    if (profile.matches(block, isHeader)) {
-                        block.setFiltered(true);
-                        break;
-                    }
+                // Record font styles
+                for (LineWithMetadata line : block.getLines()) {
+                    String styleKey = line.getStyle().toString();
+                    fontStyleOccurrences.put(styleKey, fontStyleOccurrences.getOrDefault(styleKey, 0) + 1);
                 }
             }
         }
     }
 
-    private boolean isConfirmedHeaderFooter(HeaderFooterProfile profile, DocumentStats stats) {
-        // Rule 1: Appears on a very high percentage of pages
-        if (profile.count > stats.totalPages * 0.8) {
-            return true;
-        }
+    private void decideAndMark(List<TextBlock> allBlocks, DocumentStats stats, Map<String, List<TextBlock>> potentialRepetitiveLines, Map<String, Integer> fontStyleOccurrences, List<PageCandidate> candidatesByPage) {
+        int minOccurrences = Math.max(2, stats.totalPages / 3);
 
-        // Rule 2: Appears on a reasonable number of pages AND is not visually prominent
-        boolean appearsFrequently = profile.count > stats.totalPages / 3;
-        boolean isNotProminent = profile.maxProminence < stats.dominantTextStyle.getFontSize() + 2;
-        if (appearsFrequently && isNotProminent) {
-            return true;
-        }
+        for (PageCandidate pageCandidates : candidatesByPage) {
+            for (TextBlock block : pageCandidates.blocks) {
+                if (block.isFiltered()) continue;
 
-        // Rule 3: Contains copyright symbol
-        if (COPYRIGHT_PATTERN.matcher(profile.generalizedText).find()) {
-            return true;
-        }
+                // Rule A: Copyright notice
+                if (COPYRIGHT_PATTERN.matcher(block.getText()).find()) {
+                    block.setFiltered(true);
+                    continue;
+                }
 
-        // Rule 4: Looks like a page number
-        if (PAGE_NUMBER_LIKE_PATTERN.matcher(profile.generalizedText.replace("#N#", "").trim()).matches()) {
+                // Rule B: Cross-page repetition
+                String normalizedText = generalize(block.getText());
+                List<TextBlock> matches = potentialRepetitiveLines.get(normalizedText);
+                if (matches != null && matches.size() > 1) {
+                    boolean matchedOnAnotherPage = false;
+                    for (TextBlock match : matches) {
+                        if (match.getPrimaryLine().getPageNum() != block.getPrimaryLine().getPageNum()) {
+                            if (isGeometricallySimilar(block, match)) {
+                                matchedOnAnotherPage = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (matchedOnAnotherPage) {
+                        block.setFiltered(true);
+                        continue;
+                    }
+                }
+
+                // Rule C: Composed of high-frequency features
+                if (isComposedOfFrequentFeatures(block, fontStyleOccurrences, minOccurrences)) {
+                    block.setFiltered(true);
+                }
+            }
+        }
+    }
+
+    private boolean isLikelyHeaderOrFooter(TextBlock block, DocumentStats stats) {
+        float y = block.getY();
+        float pageHeight = block.getPrimaryLine().getPageSize().getHeight();
+        double headerYThreshold = pageHeight * 0.90;
+        double footerYThreshold = pageHeight * 0.10;
+
+        if (y > headerYThreshold || y < footerYThreshold) {
+            if (block.getLines().size() >= 3 || FIGURE_TABLE_PATTERN.matcher(block.getText()).find()) {
+                return false;
+            }
             return true;
         }
-        
         return false;
+    }
+
+    private boolean isGeometricallySimilar(TextBlock b1, TextBlock b2) {
+        if (Math.abs(b1.getPrimaryStyle().getFontSize() - b2.getPrimaryStyle().getFontSize()) > 1.0) return false;
+        float y1 = b1.getY();
+        float y2 = b2.getY();
+        float pageHeight1 = b1.getPrimaryLine().getPageSize().getHeight();
+        float pageHeight2 = b2.getPrimaryLine().getPageSize().getHeight();
+
+        // Check if both are in header or both in footer region relative to their page height
+        boolean b1IsHeader = y1 > pageHeight1 * 0.8;
+        boolean b2IsHeader = y2 > pageHeight2 * 0.8;
+        boolean b1IsFooter = y1 < pageHeight1 * 0.2;
+        boolean b2IsFooter = y2 < pageHeight2 * 0.2;
+
+        return (b1IsHeader && b2IsHeader) || (b1IsFooter && b2IsFooter);
+    }
+
+    private boolean isComposedOfFrequentFeatures(TextBlock block, Map<String, Integer> fontStyleOccurrences, int minOccurrences) {
+        for (LineWithMetadata line : block.getLines()) {
+            if (fontStyleOccurrences.getOrDefault(line.getStyle().toString(), 0) < minOccurrences) {
+                return false; // If any part of the block is not a frequent style, it fails the test
+            }
+        }
+        return true;
+    }
+
+    private String generalize(String text) {
+        return text.trim().replaceAll("\\d+", "#N#");
     }
 }

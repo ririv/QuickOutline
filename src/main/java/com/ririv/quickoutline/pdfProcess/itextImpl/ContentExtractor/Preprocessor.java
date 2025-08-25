@@ -10,25 +10,31 @@ public class Preprocessor {
 
     private final TocLineFilter tocLineFilter;
     private final HeaderFooterFilter headerFooterFilter;
-    private final CaptionFilter captionFilter;
     private final SkewedTextFilter skewedTextFilter;
     private final BibliographyFilter bibliographyFilter;
+    private final CaptionExtractor captionExtractor;
 
     public Preprocessor() {
         this.tocLineFilter = new TocLineFilter();
         this.headerFooterFilter = new HeaderFooterFilter();
-        this.captionFilter = new CaptionFilter();
         this.skewedTextFilter = new SkewedTextFilter();
         this.bibliographyFilter = new BibliographyFilter();
+        this.captionExtractor = new CaptionExtractor();
     }
 
     public List<TextBlock> process(List<TextBlock> blocks, DocumentStats stats) {
-        // Apply filters in sequence. Each filter sets the `isFiltered` flag on the blocks.
+        // Apply filters in sequence. 
+        // The first filters modify the block's isFiltered state directly.
         tocLineFilter.filter(blocks);
         headerFooterFilter.filter(blocks, stats);
-        captionFilter.filter(blocks);
         skewedTextFilter.filter(blocks);
         bibliographyFilter.filter(blocks, stats);
+
+        // The caption extractor returns a list of blocks to be filtered.
+        List<TextBlock> captionBlocks = captionExtractor.extract(blocks);
+        for (TextBlock block : captionBlocks) {
+            block.setFiltered(true);
+        }
 
         // Return a new list containing only the blocks that were not filtered out.
         return blocks.stream()
