@@ -7,16 +7,14 @@ public class TextChunk {
     private final float x;
     private final float y;
     private final float width;
-    private final float height;
     private final float singleSpaceWidth;
     private final double skew;
 
-    public TextChunk(String text, float x, float y, float width, float height, String fontName, float fontSize, float singleSpaceWidth, double skew) {
+    public TextChunk(String text, float x, float y, float width, String fontName, float fontSize, float singleSpaceWidth, double skew) {
         this.text = text;
         this.x = x;
         this.y = y;
         this.width = width;
-        this.height = height;
         this.fontName = fontName;
         this.fontSize = fontSize;
         this.singleSpaceWidth = singleSpaceWidth;
@@ -35,13 +33,12 @@ public class TextChunk {
     @Override
     public String toString() {
         return "TextChunk{"
-               + "text='" + text + "'"
-               + ", fontName='" + fontName + "'"
+               + "text=\'" + text + "\'"
+               + ", fontName=\'" + fontName + "\'"
                + ", fontSize=" + fontSize
                + ", x=" + x
                + ", y=" + y
                + ", width=" + width
-               + ", height=" + height
                + ", singleSpaceWidth=" + singleSpaceWidth
                + ", skew=" + skew
                + "}";
