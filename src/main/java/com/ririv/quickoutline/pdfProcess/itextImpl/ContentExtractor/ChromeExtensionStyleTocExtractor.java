@@ -120,14 +120,16 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
     private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
         PriorityQueue<HeadingCandidate> candidates = new PriorityQueue<>(Comparator.comparingDouble(HeadingCandidate::getScore));
+        TextBlock previousBlock = null;
 
         for (TextBlock block : blocks) {
             String text = block.getText().trim();
             if (text.isEmpty() || PAGE_NUMBER_PATTERN.matcher(text).matches() || text.length() > 250) {
+                previousBlock = block;
                 continue;
             }
 
-            double score = calculateBlockScore(block, stats);
+            double score = calculateBlockScore(block, previousBlock, stats);
 
             if (score > threshold) {
                 if (candidates.size() < MAX_HEADING_CANDIDATES) {
@@ -137,6 +139,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
                     candidates.add(new HeadingCandidate(block, score));
                 }
             }
+            previousBlock = block;
         }
 
         return candidates.stream()
@@ -144,7 +147,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
                 .collect(Collectors.toList());
     }
 
-    private double calculateBlockScore(TextBlock block, DocumentStats stats) {
+    private double calculateBlockScore(TextBlock block, TextBlock previousBlock, DocumentStats stats) {
         double score = 1.0;
 
         score *= getFontSizeFactor(block, stats);
@@ -155,11 +158,38 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         score *= getPagePositionBonus(block, stats);
         score *= getFontDeviationBonus(block, stats);
         score *= getLineContinuityBonus(block);
-        score *= getKeywordBonus(block);
+        score *= getKeywordPenalty(block);
+        score *= getTitleKeywordBonus(previousBlock);
         score *= getSpecialCharPenalty(block);
-        score *= getCharacterTypeBonus(block);
+        score *= getCharacterTypeBonus(block, stats);
 
         return score;
+    }
+
+    private double getTitleKeywordBonus(TextBlock previousBlock) {
+        if (previousBlock != null) {
+            String prevText = previousBlock.getText().trim();
+            if (prevText.length() <= 5 && prevText.toLowerCase().contains("title")) {
+                return 3.0;
+            }
+        }
+        return 1.0;
+    }
+
+    private double getKeywordPenalty(TextBlock block) {
+        String text = block.getText().toLowerCase();
+        if (text.startsWith("figure ") || text.startsWith("table ") || text.startsWith("fig.")) {
+            return 0.5;
+        }
+        return 1.0;
+    }
+
+    private double getCharacterTypeBonus(TextBlock block, DocumentStats stats) {
+        String text = block.getText().trim();
+        if (text.length() > 4 && text.equals(text.toUpperCase()) && text.matches(".*[A-Z].*")) {
+            return 1.5;
+        }
+        return 1.0;
     }
 
     private double getFontSizeFactor(TextBlock block, DocumentStats stats) {
@@ -190,7 +220,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         float lineWidth = block.getPrimaryLine().getWidth();
         float pageWidth = block.getPrimaryLine().getPageSize().getWidth();
         float centeredness = Math.abs((lineX + lineWidth / 2) - (pageWidth / 2));
-        if (centeredness < pageWidth * 0.1) { // Within 10% of center
+        if (centeredness < pageWidth * 0.1) { 
             return 1.5;
         }
         return 1.0;
@@ -198,6 +228,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
     private double getPunctuationPenalty(TextBlock block) {
         String text = block.getText().trim();
+        if (text.isEmpty()) return 1.0;
         long punctuationCount = text.chars().filter(c -> ".?!,;:".indexOf(c) >= 0).count();
         double ratio = (double) punctuationCount / text.length();
         return Math.max(0.1, 1.0 - (9 * ratio * ratio));
@@ -218,28 +249,9 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return block.getLines().size() == 1 ? 1.2 : 0.8;
     }
 
-    private double getKeywordBonus(TextBlock block) {
-        String text = block.getText().toLowerCase();
-        if (text.contains("abstract") || text.contains("introduction") || text.contains("conclusion")) {
-            return 2.0;
-        }
-        if (text.contains("chapter") || text.contains("section")) {
-            return 1.5;
-        }
-        return 1.0;
-    }
-
     private double getSpecialCharPenalty(TextBlock block) {
         long atCount = block.getText().chars().filter(c -> c == '@').count();
         return 1.0 / ((1.0 + atCount) * (1.0 + atCount));
-    }
-
-    private double getCharacterTypeBonus(TextBlock block) {
-        String text = block.getText().trim();
-        if (text.length() > 4 && text.equals(text.toUpperCase()) && text.matches(".*[A-Z].*")) {
-            return 1.5;
-        }
-        return 1.0;
     }
 
     private List<TextBlock> trimLeadingContent(List<TextBlock> headings) {
