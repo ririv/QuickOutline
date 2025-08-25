@@ -8,27 +8,22 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * A TOC extractor that implements the detailed, multi-stage heuristic algorithm
- * inspired by the analysis of the Google Scholar PDF Reader browser extension.
- */
 public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
-    // --- Patterns and Constants ---
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
     private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction|\\s*Contents)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
-    private static final int MAX_HEADING_CANDIDATES = 200; // For the best-of-N filtering
+    private static final int MAX_HEADING_CANDIDATES = 200;
 
     @Override
-    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages) {
+    public List<Bookmark> extract(List<LineWithMetadata> lines, int totalPages, double threshold) {
         if (lines.isEmpty()) {
             return Collections.emptyList();
         }
 
         List<TextBlock> blocks = aggregateLinesIntoBlocks(lines);
         DocumentStats stats = analyzeDocument(blocks, totalPages);
-        List<TextBlock> headings = findHeadings(blocks, stats);
+        List<TextBlock> headings = findHeadings(blocks, stats, threshold);
 
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
                 .thenComparingDouble(b -> -b.getPrimaryLine().getY()));
@@ -119,7 +114,7 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         return new DocumentStats(dominantStyle, medianLineHeight, medianCharDensity, totalPages);
     }
 
-    private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats) {
+    private List<TextBlock> findHeadings(List<TextBlock> blocks, DocumentStats stats, double threshold) {
         PriorityQueue<HeadingCandidate> candidates = new PriorityQueue<>(Comparator.comparingDouble(HeadingCandidate::getScore));
 
         for (TextBlock block : blocks) {
@@ -130,20 +125,17 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
             double score = calculateBlockScore(block, stats);
 
-            // Pure dynamic thresholding: only keep the best N candidates.
-            if (candidates.size() < MAX_HEADING_CANDIDATES) {
-                candidates.add(new HeadingCandidate(block, score));
-            } else if (score > candidates.peek().getScore()) {
-                candidates.poll(); // Remove the lowest score candidate
-                candidates.add(new HeadingCandidate(block, score));
+            if (score > threshold) {
+                if (candidates.size() < MAX_HEADING_CANDIDATES) {
+                    candidates.add(new HeadingCandidate(block, score));
+                } else if (score > candidates.peek().getScore()) {
+                    candidates.poll();
+                    candidates.add(new HeadingCandidate(block, score));
+                }
             }
         }
 
-        // Filter out candidates that are below a certain percentage of the lowest score in the top candidates
-        final double finalThreshold = candidates.isEmpty() ? 0 : (candidates.peek().getScore() * 0.1); // Use 10% of lowest score as final gate
-
         return candidates.stream()
-                .filter(c -> c.getScore() > finalThreshold)
                 .map(HeadingCandidate::getBlock)
                 .collect(Collectors.toList());
     }

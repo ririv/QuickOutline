@@ -15,7 +15,7 @@
     <Button fx:id="generateFromContentBtn" text="%btn.generateFromContent" onAction="#generateFromContentAction"/>
     <HBox alignment="CENTER_LEFT" spacing="10">
         <Label text="Threshold:"/>
-        <Slider fx:id="thresholdSlider" min="5" max="25" value="15" majorTickUnit="5" minorTickCount="4" showTickLabels="true" showTickMarks="true" HBox.hgrow="ALWAYS"/>
+        <Slider fx:id="thresholdSlider" min="0" max="25" value="15" majorTickUnit="5" minorTickCount="4" showTickLabels="true" showTickMarks="true" HBox.hgrow="ALWAYS"/>
         <Label fx:id="thresholdValueLabel" text="15.0" minWidth="30"/>
     </HBox>
     <Button text="Generate TOC Page (Not Recommended)" onAction="#generateTocPageAction"/>
