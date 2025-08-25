@@ -56,32 +56,45 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
     }
 
     private boolean shouldMerge(TextBlock block, LineWithMetadata nextLine, DocumentStats stats, boolean useRefinedLogic) {
+        if (!useRefinedLogic || stats == null) { // Fallback to simple logic if stats are not available
+            LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
+            if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
+            double verticalGap = lastLine.getY() - nextLine.getY();
+            return verticalGap <= lastLine.getStyle().getFontSize() * 1.8;
+        }
+
         LineWithMetadata lastLine = block.getLines().get(block.getLines().size() - 1);
         if (lastLine.getPageNum() != nextLine.getPageNum()) return false;
 
         double verticalGap = lastLine.getY() - nextLine.getY();
-        double dynamicThreshold = lastLine.getStyle().getFontSize() * 1.8;
-        if (useRefinedLogic && stats != null) {
-             dynamicThreshold = Math.max(dynamicThreshold, stats.medianLineHeight * 1.3);
+        double threshold = calculateMergeThreshold(block, new TextBlock(nextLine), stats);
+
+        return verticalGap <= threshold;
+    }
+
+    private double calculateMergeThreshold(TextBlock b1, TextBlock b2, DocumentStats stats) {
+        // Faithful port of the dynamic threshold `r` from the `dj` function
+        float b1Height = b1.getHeight();
+        int b1Lines = b1.getLines().size();
+        float b1FontSize = b1.getPrimaryStyle().getFontSize();
+
+        double r = (Math.max(1.3 * (b1Height / b1Lines), stats.medianLineHeight) + 1.3 * b1FontSize) / 2.0;
+
+        // Contextual adjustments
+        boolean similarAlignment = Math.abs(b1.getX() - b2.getX()) < 2.0 && Math.abs(b1.getWidth() - b2.getWidth()) < 10.0;
+        if (similarAlignment) {
+            r *= 1.3;
         }
 
-        if (verticalGap > dynamicThreshold) return false;
-
-        if (!lastLine.getStyle().equals(nextLine.getStyle())) return false;
-
-        if (Math.abs(lastLine.getX() - nextLine.getX()) > 5.0) return false;
-
-        String prevText = lastLine.getTextContent().trim();
-        if (prevText.endsWith(".") || prevText.endsWith("?") || prevText.endsWith("!") || prevText.endsWith(":")) return false;
-
-        String nextText = nextLine.getTextContent().trim();
-        if (nextText.isEmpty() || NUMBERING_PATTERN.matcher(nextText).matches()) return false;
-
-        if (!Character.isLowerCase(nextText.charAt(0))) {
-            return prevText.length() <= 60;
+        if (b1.getCharPattern().getPatternType() != b2.getCharPattern().getPatternType()) {
+            r /= 1.5;
         }
 
-        return true;
+        if (NUMBERING_PATTERN.matcher(b2.getText()).matches()) {
+             r /= 1.3;
+        }
+
+        return r;
     }
 
     private DocumentStats analyzeDocument(List<TextBlock> blocks, int totalPages) {
@@ -356,6 +369,11 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
         boolean isBold() { return !lines.isEmpty() && getPrimaryStyle().getFontName().toLowerCase().contains("bold"); }
         float getX() { return lines.isEmpty() ? 0f : getPrimaryLine().getX(); }
         float getY() { return lines.isEmpty() ? 0f : getPrimaryLine().getY(); }
+        float getWidth() {
+            if (lines.isEmpty()) return 0f;
+            return lines.stream().map(LineWithMetadata::getWidth).max(Float::compareTo).orElse(0f);
+        }
+
         float getHeight() {
             if (lines.isEmpty()) return 0f;
             float top = lines.get(0).getY();
