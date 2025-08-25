@@ -21,15 +21,20 @@ public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
             return Collections.emptyList();
         }
 
-        List<TextBlock> initialBlocks = aggregateLinesIntoBlocks(lines, null, false);
-        DocumentStats stats = analyzeDocument(initialBlocks, totalPages);
-        List<TextBlock> blocks = aggregateLinesIntoBlocks(lines, stats, true);
+        // Step 1: Aggregate lines into blocks
+        List<TextBlock> allBlocks = aggregateLinesIntoBlocks(lines, null, false);
 
+        // Step 2: Perform global statistical analysis ONCE on the raw blocks to get basic info.
+        DocumentStats stats = analyzeDocument(allBlocks, totalPages);
+
+        // Step 3: Pre-process the blocks to filter out non-content elements.
         Preprocessor preprocessor = new Preprocessor();
-        List<TextBlock> filteredBlocks = preprocessor.process(blocks, stats);
+        List<TextBlock> contentBlocks = preprocessor.process(allBlocks, stats);
 
-        List<TextBlock> headings = findHeadings(filteredBlocks, stats, threshold);
+        // Step 4: Find headings from the clean, content-only blocks.
+        List<TextBlock> headings = findHeadings(contentBlocks, stats, threshold);
 
+        // Step 5: Build the final tree structure.
         headings.sort(Comparator.comparingInt((TextBlock b) -> b.getPrimaryLine().getPageNum())
                 .thenComparingDouble(b -> -b.getPrimaryLine().getY()));
 
