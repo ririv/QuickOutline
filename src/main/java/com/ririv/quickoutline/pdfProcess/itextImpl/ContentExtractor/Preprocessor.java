@@ -7,7 +7,7 @@ import java.util.List;
 
 public class Preprocessor {
 
-    private final TocLineFilter tocLineFilter;
+    private final TocAnalyser tocAnalyser;
     private final HeaderFooterFilter headerFooterFilter;
     private final SkewedTextFilter skewedTextFilter;
     private final BibliographyFilter bibliographyFilter;
@@ -15,7 +15,7 @@ public class Preprocessor {
     private final FormulaBlockFilter formulaBlockFilter;
 
     public Preprocessor() {
-        this.tocLineFilter = new TocLineFilter();
+        this.tocAnalyser = new TocAnalyser();
         this.headerFooterFilter = new HeaderFooterFilter();
         this.skewedTextFilter = new SkewedTextFilter();
         this.bibliographyFilter = new BibliographyFilter();
@@ -29,12 +29,9 @@ public class Preprocessor {
         bibliographyFilter.filter(blocks, stats);
         skewedTextFilter.filter(blocks);
         formulaBlockFilter.filter(blocks);
-        tocLineFilter.filter(blocks);
+        tocAnalyser.analyzeAndFilter(blocks, stats);
 
         // CaptionExtractor is last as it should not run on already classified blocks.
-        List<CaptionExtractor.DiscoveredElement> captions = captionExtractor.extract(blocks);
-        for (CaptionExtractor.DiscoveredElement caption : captions) {
-            caption.block.type = caption.elementType;
-        }
+        captionExtractor.extractAndMark(blocks);
     }
 }
