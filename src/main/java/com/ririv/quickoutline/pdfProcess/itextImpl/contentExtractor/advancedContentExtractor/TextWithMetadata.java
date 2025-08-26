@@ -1,6 +1,6 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor;
 
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextChunk;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.TextChunk;
 import java.util.List;
 
 public class TextWithMetadata {

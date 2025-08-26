@@ -1,4 +1,4 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model;
+package com.ririv.quickoutline.pdfProcess.itextImpl.model;
 
 public class HeadingInfo {
     private final LineProfile profile;

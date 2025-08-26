@@ -2,7 +2,7 @@ package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedCon
 
 import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.HeuristicTocExtractor;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.*;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.*;
 
 import java.util.*;
 import java.util.function.Function;

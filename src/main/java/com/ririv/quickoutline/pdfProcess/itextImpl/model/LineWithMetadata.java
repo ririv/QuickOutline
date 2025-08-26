@@ -1,4 +1,4 @@
-package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model;
+package com.ririv.quickoutline.pdfProcess.itextImpl.model;
 
 public class LineWithMetadata {
     private final String textContent;

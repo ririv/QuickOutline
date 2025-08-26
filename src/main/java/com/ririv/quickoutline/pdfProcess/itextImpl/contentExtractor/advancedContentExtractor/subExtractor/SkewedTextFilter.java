@@ -1,6 +1,6 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.subExtractor;
 
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextBlock;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.TextBlock;
 
 import java.util.List;
 

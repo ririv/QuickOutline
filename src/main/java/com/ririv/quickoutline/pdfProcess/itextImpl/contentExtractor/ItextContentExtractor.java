@@ -5,9 +5,9 @@ import com.itextpdf.kernel.pdf.PdfPage;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor;
 import com.ririv.quickoutline.model.Bookmark;
 import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.advancedContentExtractor.MetadataTextExtractionStrategy;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineWithMetadata;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.Style;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextChunk;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.LineWithMetadata;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.Style;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.TextChunk;
 
 import java.util.ArrayList;
 import java.util.Collections;

@@ -7,7 +7,7 @@ import com.itextpdf.kernel.pdf.canvas.parser.EventType;
 import com.itextpdf.kernel.pdf.canvas.parser.data.IEventData;
 import com.itextpdf.kernel.pdf.canvas.parser.data.TextRenderInfo;
 import com.itextpdf.kernel.pdf.canvas.parser.listener.ITextExtractionStrategy;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.TextChunk;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.TextChunk;
 
 import java.util.ArrayList;
 import java.util.HashSet;

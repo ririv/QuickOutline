@@ -1,10 +1,10 @@
 package com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor;
 
 import com.ririv.quickoutline.model.Bookmark;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.HeadingInfo;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineProfile;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.LineWithMetadata;
-import com.ririv.quickoutline.pdfProcess.itextImpl.contentExtractor.model.Style;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.HeadingInfo;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.LineProfile;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.LineWithMetadata;
+import com.ririv.quickoutline.pdfProcess.itextImpl.model.Style;
 
 import java.util.*;
 import java.util.function.Function;
