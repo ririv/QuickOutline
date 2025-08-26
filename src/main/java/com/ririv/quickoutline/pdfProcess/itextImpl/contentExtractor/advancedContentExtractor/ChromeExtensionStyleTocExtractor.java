@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 public class ChromeExtensionStyleTocExtractor implements HeuristicTocExtractor {
 
     private static final Pattern NUMBERING_PATTERN = Pattern.compile("^\\s*([\\d.]+|[A-Za-z][.]|[IVXLCDM]+[.)]).*");
-    private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(1|I|\\s*Abstract|\\s*Introduction|\\s*Contents)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern START_HEADING_PATTERN = Pattern.compile("^(chapter|section|appendix|1|I|\s*Abstract|\s*Introduction|\s*Contents|图|表)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+\\s*$");
     private static final Pattern ABSTRACT_PATTERN = Pattern.compile("^\\s*(abstract|summary|摘要|要約)\\s*$", Pattern.CASE_INSENSITIVE);
     private static final int MAX_HEADING_CANDIDATES = 200;
