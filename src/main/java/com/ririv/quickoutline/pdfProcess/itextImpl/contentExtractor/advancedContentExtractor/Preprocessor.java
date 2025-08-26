@@ -14,6 +14,7 @@ public class Preprocessor {
     private final BibliographyFilter bibliographyFilter;
     private final CaptionExtractor captionExtractor;
     private final FormulaBlockFilter formulaBlockFilter;
+    private final LandmarkDetector landmarkDetector;
 
     public Preprocessor() {
         this.tocAnalyser = new TocAnalyser();
@@ -22,6 +23,7 @@ public class Preprocessor {
         this.bibliographyFilter = new BibliographyFilter();
         this.captionExtractor = new CaptionExtractor();
         this.formulaBlockFilter = new FormulaBlockFilter();
+        this.landmarkDetector = new LandmarkDetector();
     }
 
     public void process(List<TextBlock> blocks, DocumentStats stats) {
@@ -31,8 +33,7 @@ public class Preprocessor {
         skewedTextFilter.filter(blocks);
         formulaBlockFilter.filter(blocks);
         tocAnalyser.analyzeAndFilter(blocks, stats);
-
-        // CaptionExtractor is last as it should not run on already classified blocks.
         captionExtractor.extractAndMark(blocks);
+        landmarkDetector.filter(blocks);
     }
 }
