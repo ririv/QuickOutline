@@ -1,0 +1,200 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Colors from colors.css & MainView.css */
+  --bg-app: #f2f2f2; /* Top Pane background */
+  --bg-panel: #ffffff; /* Content background */
+  --bg-sidebar: #f8f8f8; /* Left Pane background */
+  --bg-header: #e0e0e0; /* slightly darker gray for header/top bars */
+  
+  --fg-primary: #333333;
+  --fg-secondary: #606266;
+  --fg-placeholder: rgba(150, 150, 150, 0.9);
+  
+  --border-color: #dcdfe6;
+  --border-divider: #dfdfdf; /* -my-color-divding-line */
+  
+  /* Input Styles */
+  --input-bg: #ffffff;
+  --input-border: #909090; /* underlineTF default */
+  --input-focus-border: #0093EF;
+
+  /* Element Plus Colors */
+  --el-color-primary: #409eff; 
+  --el-color-primary-pressed: rgb(51.2, 126.4, 204);
+  --el-color-plain-primary-bg: rgb(235.9, 245.3, 255);
+  --el-color-plain-primary-border: rgb(159.5, 206.5, 255);
+
+  --el-color-important: #f56c6c;
+  --el-color-important-pressed: rgb(196, 86.4, 86.4);
+  --el-color-plain-important-bg: rgb(254, 240.3, 240.3);
+  --el-color-plain-important-border: rgb(250, 181.5, 181.5);
+
+  --el-color-info: #909399;
+  --el-color-default-text: #606266;
+
+  /* Message Colors (from Message.css) */
+  --el-color-message-success-bg: rgb(239.8, 248.9, 235.3);
+  --el-color-message-success-text: #67c23a;
+  --el-color-message-success-border: rgb(224.6, 242.8, 215.6);
+  --el-color-message-warning-bg: rgb(252.5, 245.7, 235.5);
+  --el-color-message-warning-text: #e6a23c;
+  --el-color-message-warning-border: rgb(250, 236.4, 216);
+  --el-color-message-info-bg: rgb(243.9, 244.2, 244.8);
+  --el-color-message-info-text: #909399;
+  --el-color-message-info-border: rgb(232.8, 233.4, 234.6);
+  --el-color-message-error-bg: rgb(254, 240.3, 240.3);
+  --el-color-message-error-text: #f56c6c;
+  --el-color-message-error-border: rgb(253, 225.6, 225.6);
+
+  --el-color-default-active-bg: var(--el-color-plain-primary-bg);
+  --el-color-primary-shadow: rgba(64, 158, 255, 0.2);
+
+  --el-color-textbtn-hover-bg: #f5f7fa;
+  --el-color-textbtn-active-bg: #f0f2f5;
+
+  /* Specific styles for active/selected items */
+  --active-item-bg: var(--el-color-textbtn-hover-bg);
+  --active-item-fg: var(--el-color-primary);
+  --selected-item-bg: var(--el-color-primary);
+  --selected-item-fg: white;
+
+  /* Button Hover States from MainView.css / BasicControls.css */
+  --btn-hover-bg: rgba(210, 210, 210, 0.9); /* graph-toggle-button:hover */
+  --btn-selected-bg: rgba(210, 210, 210, 0.9);
+  --btn-selected-icon: #4b4b4b;
+}
+
+/* Dark Mode Class */
+.dark {
+  --bg-app: #1e1e1e;
+  --bg-panel: #252526;
+  --bg-sidebar: #333333;
+  --bg-header: #3c3c3c;
+  
+  --fg-primary: #cccccc;
+  --fg-secondary: #a1a1aa;
+  --fg-placeholder: rgba(150, 150, 150, 0.9);
+  
+  --border-color: #454545;
+  --border-divider: #454545;
+  
+  --input-bg: #18181b;
+  --input-border: #3f3f46;
+  --input-focus-border: #0093EF; /* Keep some blue for focus */
+
+  --el-color-primary: #409eff; 
+  --el-color-primary-pressed: rgb(51.2, 126.4, 204);
+  --el-color-plain-primary-bg: rgba(64, 158, 255, 0.2);
+  --el-color-plain-primary-border: rgba(64, 158, 255, 0.5);
+
+  --el-color-important: #f56c6c;
+  --el-color-important-pressed: rgb(196, 86.4, 86.4);
+  --el-color-plain-important-bg: rgba(245, 108, 108, 0.2);
+  --el-color-plain-important-border: rgba(245, 108, 108, 0.5);
+
+  --el-color-info: #909399;
+  --el-color-default-text: #e4e4e7;
+
+  /* Message Colors (dark mode versions - can be adjusted) */
+  --el-color-message-success-bg: #1f3b20; /* Darker green */
+  --el-color-message-success-text: #85c275;
+  --el-color-message-success-border: #3b5c3b;
+  --el-color-message-warning-bg: #3f301f; /* Darker orange */
+  --el-color-message-warning-text: #e9a34d;
+  --el-color-message-warning-border: #6b4d2f;
+  --el-color-message-info-bg: #2d2d30;
+  --el-color-message-info-text: #a1a1aa;
+  --el-color-message-info-border: #3f3f46;
+  --el-color-message-error-bg: #4f2f2f; /* Darker red */
+  --el-color-message-error-text: #f56c6c;
+  --el-color-message-error-border: #7f3f3f;
+
+  --el-color-default-active-bg: rgba(64, 158, 255, 0.2);
+  --el-color-primary-shadow: rgba(64, 158, 255, 0.4);
+
+  --el-color-textbtn-hover-bg: #2d2d30;
+  --el-color-textbtn-active-bg: #353538;
+
+  --active-item-bg: var(--el-color-textbtn-hover-bg);
+  --active-item-fg: var(--el-color-primary);
+  --selected-item-bg: var(--el-color-primary);
+  --selected-item-fg: white;
+
+  /* Button Hover States */
+  --btn-hover-bg: rgba(80, 80, 80, 0.9);
+  --btn-selected-bg: rgba(80, 80, 80, 0.9);
+  --btn-selected-icon: #f0f0f0;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-app);
+  color: var(--fg-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 12px; /* JavaFX default is often small */
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Scrollbar Styling (BasicControls.css) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background-color: transparent;
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent; 
+}
+ 
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.3);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.3); 
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.5); 
+}
+
+/* Hide increment/decrement buttons */
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Hide corner */
+::-webkit-scrollbar-corner {
+  background-color: transparent;
+}
+
+/* Helper classes matching FXML concepts */
+.dividing-line-h {
+  height: 1px;
+  background-color: var(--border-divider);
+}
+.dividing-line-v {
+  width: 1px;
+  background-color: var(--border-divider);
+}
