@@ -120,6 +120,13 @@
         // Apply Constructable Stylesheets
         shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet];
 
+        // Inject 3rd-party Library Styles (KaTeX)
+        // Shadow DOM supports <link> tags, which is the cleanest way to load external CSS
+        const katexLink = document.createElement('link');
+        katexLink.rel = 'stylesheet';
+        katexLink.href = '/libs/katex.min.css';
+        shadowRoot.appendChild(katexLink);
+
         // Initial Mount with Context
         mountedComponent = mount(VirtualPagedContent, {
             target: shadowRoot,
