@@ -37,6 +37,10 @@
     let isRefreshing = $state(false); 
     let isHovering = $state(false); 
 
+    // Scroll state for virtualization
+    let scrollTop = $state(0);
+    let viewportHeight = $state(800);
+
     // Incremental Engine State
     let blocks = $derived.by(() => {
         if (!pagedPayload?.html) return [];
@@ -48,8 +52,6 @@
         if (children.length === 1 && children[0].tagName.toLowerCase() === 'div') {
              children = Array.from(children[0].children);
         }
-
-        console.log('[IncrementalEngine] Parsed blocks:', children.length, children);
 
         return children.map((child, i) => ({
             id: `block-${i}`,
@@ -106,6 +108,9 @@
         if (onScroll && viewport) {
             onScroll(viewport.scrollTop);
         }
+        if (viewport) {
+            scrollTop = viewport.scrollTop;
+        }
     }
 
     async function handleRefreshClick() {
@@ -123,6 +128,12 @@
             }, remainingAnimationTime);
         }
     }
+
+    $effect(() => {
+        if (viewport && viewport.clientHeight > 0) {
+            viewportHeight = viewport.clientHeight;
+        }
+    });
 
     onMount(() => {
         updateSliderBackground(currentScale);
@@ -144,9 +155,10 @@
     role="region"
     aria-label="Document Preview"
 >
+    <!-- Use class instead of id to prevent duplicates -->
     <div
-        id="viewport"
         bind:this={viewport}
+        class="viewport-container"
         onwheel={handleWheel}
         onscroll={handleScroll}
     >
@@ -154,6 +166,9 @@
             <VirtualPagedView 
                 {blocks} 
                 config={layoutConfig} 
+                {scrollTop}
+                {viewportHeight}
+                debugId="preview"
             />
         </div>
     </div>
@@ -211,9 +226,15 @@
         flex-direction: column;
     }
 
-    #viewport {
-        flex: 1;
-        overflow: auto;
+    /* Fixed positioning for scroll container to ensure it scrolls */
+    .viewport-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
         display: flex;
         justify-content: center;
         padding: 40px; 

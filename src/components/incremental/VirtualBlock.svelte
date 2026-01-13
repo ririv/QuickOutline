@@ -19,8 +19,10 @@
         observer = new ResizeObserver((entries) => {
             for (const entry of entries) {
                 const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-                // Only report if significantly different to avoid noise
-                onHeightChange(block.id, height);
+                // Ignore 0 height (hidden/unmounted) to prevent layout thrashing
+                if (height > 0) {
+                    onHeightChange(block.id, height);
+                }
             }
         });
         
@@ -43,7 +45,11 @@
     style="
         transform: translate3d({position.left}px, {position.top}px, 0);
         width: {position.width}px;
+        height: auto;
         z-index: {zIndex};
+        content-visibility: auto;
+        contain-intrinsic-size: {position.width}px {position.height}px;
+        will-change: transform;
     "
 >
     <div class="block-content">
