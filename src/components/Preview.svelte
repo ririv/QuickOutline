@@ -168,6 +168,7 @@
                 config={layoutConfig} 
                 {scrollTop}
                 {viewportHeight}
+                styles={pagedPayload?.styles || ''}
                 debugId="preview"
             />
         </div>

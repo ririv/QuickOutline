@@ -1,0 +1,78 @@
+/* Core UI Layout Styles for Virtual Paged Engine */
+
+.virtual-paged-content {
+    position: relative;
+    margin: 0 auto;
+    background-color: transparent;
+}
+
+.layer-pages {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+}
+
+.page-sheet {
+    position: absolute;
+    left: 0;
+    background: white;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+    border: 1px solid #d9d9d9;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.page-number {
+    position: absolute;
+    bottom: 15px;
+    right: 25px;
+    color: #999;
+    font-size: 12px;
+    font-family: sans-serif;
+}
+
+.layer-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1;
+    margin: 0 !important;
+}
+
+.virtual-block {
+    position: absolute;
+    top: 0;
+    left: 0;
+    contain: layout;
+    box-sizing: border-box;
+    pointer-events: auto;
+    will-change: transform;
+    content-visibility: auto;
+}
+
+.block-content {
+    overflow: hidden;
+}
+
+/* Common Markdown Resets to ensure consistent layout inside Shadow DOM */
+p {
+    margin: 0;
+    padding-bottom: 1em;
+    line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+    margin: 0;
+    padding-bottom: 0.5em;
+    padding-top: 0.5em;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
