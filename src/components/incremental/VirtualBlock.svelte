@@ -1,26 +1,25 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
     import type { Block } from '@/lib/incremental-engine/types';
+    import type { BlockPosition } from '@/lib/incremental-engine/layout-state.svelte';
 
-    export let block: Block;
-    export let top: number = 0;
-    export let left: number = 0;
-    export let width: number = 0;
-    export let zIndex: number = 0;
-    
-    // Callback to report height changes
-    export let onHeightChange: (id: string, height: number) => void;
+    interface Props {
+        block: Block;
+        position: BlockPosition;
+        zIndex?: number;
+        onHeightChange: (id: string, height: number) => void;
+    }
 
-    let container: HTMLElement;
+    let { block, position, zIndex = 1, onHeightChange }: Props = $props();
+
+    let container: HTMLElement | undefined = $state();
     let observer: ResizeObserver;
 
     onMount(() => {
         observer = new ResizeObserver((entries) => {
             for (const entry of entries) {
-                // borderBoxSize is preferred for precision
                 const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-                // Add a small buffer or check if significantly changed to avoid loops?
-                // Usually not needed if the parent handles it correctly.
+                // Only report if significantly different to avoid noise
                 onHeightChange(block.id, height);
             }
         });
@@ -42,15 +41,13 @@
     class="virtual-block"
     data-id={block.id}
     style="
-        transform: translate3d({left}px, {top}px, 0);
-        width: {width}px;
+        transform: translate3d({position.left}px, {position.top}px, 0);
+        width: {position.width}px;
         z-index: {zIndex};
     "
 >
-    <!-- Use a wrapper for content isolation -->
     <div class="block-content">
         {#if block.type === 'img'}
-             <!-- Special handling for images if needed, usually just HTML -->
              {@html block.content}
         {:else}
              {@html block.content}

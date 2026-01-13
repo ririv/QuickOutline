@@ -1,140 +1,88 @@
 <script lang="ts">
-    import { onMount, tick } from 'svelte';
+    import { onMount } from 'svelte';
     import VirtualBlock from './VirtualBlock.svelte';
-    import { LayoutManager } from '@/lib/incremental-engine/layout-manager';
-    import type { Block, PageLayout, LayoutConfig, RenderedBlock } from '@/lib/incremental-engine/types';
+    import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
+    import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
 
     // Input Data
-    export let blocks: Block[] = [];
-    export let config: LayoutConfig = {
-        pageWidth: 794, // A4 @ 96 DPI
-        pageHeight: 1123,
-        marginTop: 40,
-        marginBottom: 40,
-        marginLeft: 40,
-        marginRight: 40
-    };
+    let { 
+        blocks = [], 
+        config = {
+            pageWidth: 794,
+            pageHeight: 1123,
+            marginTop: 40,
+            marginBottom: 40,
+            marginLeft: 40,
+            marginRight: 40
+        }
+    }: {
+        blocks?: Block[],
+        config?: LayoutConfig
+    } = $props();
 
-    // State
-    let layoutManager: LayoutManager;
-    let pages: PageLayout[] = [];
-    let flatRenderedBlocks: RenderedBlock[] = [];
-    let totalHeight = 0;
+    // Reactive State Manager
+    const layout = new LayoutState(config);
+    const blockHeights = new Map<string, number>();
     
-    // Performance optimization: 
-    // We use a debounce or microtask to batch layout updates
     let updateScheduled = false;
 
-    function init() {
-        layoutManager = new LayoutManager(config);
-        layoutManager.setBlocks(blocks);
-        refreshLayout();
-    }
-
-    // React to blocks change (e.g. external edits)
-    $: if (blocks) {
-        if (layoutManager) {
-            layoutManager.setBlocks(blocks);
+    // React to blocks change
+    $effect(() => {
+        if (blocks) {
             scheduleUpdate();
         }
-    }
+    });
 
-    // React to config change (e.g. margin change)
-    $: if (config && layoutManager) {
-        layoutManager.updateConfig(config);
-        scheduleUpdate();
-    }
+    // React to config change
+    $effect(() => {
+        if (config) {
+            layout.updateConfig(config);
+            scheduleUpdate();
+        }
+    });
 
     function scheduleUpdate() {
         if (updateScheduled) return;
         updateScheduled = true;
-        
-        // Use requestAnimationFrame for visual updates
         requestAnimationFrame(() => {
-            refreshLayout();
+            layout.syncLayout(blocks, blockHeights);
             updateScheduled = false;
         });
     }
 
-    function refreshLayout() {
-        if (!layoutManager) return;
-        pages = layoutManager.paginate();
-        
-        // Flatten blocks for rendering
-        // We also need to map the 'top' coordinate to GLOBAL coordinates for the flat list
-        // Page 1 top is 0.
-        // Page 2 top is (pageHeight + gap) * 1
-        const PAGE_GAP = 20; 
-        
-        const newFlatBlocks: RenderedBlock[] = [];
-        let currentGlobalTop = 0;
-
-        pages.forEach((page, i) => {
-            const pageOffsetY = (config.pageHeight + PAGE_GAP) * i;
-            
-            page.blocks.forEach(rb => {
-                newFlatBlocks.push({
-                    ...rb,
-                    // The LayoutManager gives us top relative to the PAGE.
-                    // We render blocks in a single absolute container, so we add the page offset.
-                    top: rb.top + pageOffsetY,
-                    left: rb.left // Left is typically relative to page, which is relative to container (centered?)
-                });
-            });
-        });
-
-        flatRenderedBlocks = newFlatBlocks;
-        totalHeight = pages.length * (config.pageHeight + PAGE_GAP);
-    }
-
     function handleBlockHeightChange(id: string, newHeight: number) {
-        if (!layoutManager) return;
-        
-        // Check if height actually changed to avoid cycles
-        // (LayoutManager could store this internally to be safer)
-        layoutManager.updateBlockHeight(id, newHeight);
+        if (blockHeights.get(id) === newHeight) return;
+        blockHeights.set(id, newHeight);
         scheduleUpdate();
-    }
-
-    onMount(() => {
-        init();
-    });
-    
-    // Helper to find the Block data object by ID
-    function getBlockData(id: string): Block | undefined {
-        return blocks.find(b => b.id === id);
     }
 </script>
 
-<div class="virtual-paged-view" style="height: {totalHeight}px; width: {config.pageWidth}px;">
+<div class="virtual-paged-view" style="height: {layout.totalHeight}px; width: {config.pageWidth}px;">
     
     <!-- Layer 1: Page Backgrounds -->
     <div class="layer-pages">
-        {#each pages as page, i}
+        {#each layout.pages as page (page.index)}
             <div 
                 class="page-sheet"
                 style="
                     height: {config.pageHeight}px; 
                     width: {config.pageWidth}px;
-                    top: {(config.pageHeight + 20) * i}px;
+                    top: {page.top}px;
                 "
             >
-                <div class="page-number">{i + 1}</div>
+                <div class="page-number">{page.index + 1}</div>
             </div>
         {/each}
     </div>
 
     <!-- Layer 2: Content Blocks -->
     <div class="layer-content">
-        {#each flatRenderedBlocks as rBlock (rBlock.blockId)}
-            {@const blockData = getBlockData(rBlock.blockId)}
-            {#if blockData}
+        {#each blocks as block (block.id)}
+            {@const position = layout.positions.get(block.id)}
+            {#if position}
                 <VirtualBlock 
-                    block={blockData}
-                    top={rBlock.top}
-                    left={rBlock.left}
-                    width={rBlock.width}
-                    zIndex={1}
+                    {block}
+                    {position}
                     onHeightChange={handleBlockHeightChange}
                 />
             {/if}
