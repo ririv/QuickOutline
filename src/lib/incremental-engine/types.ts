@@ -1,6 +1,8 @@
 export interface Block {
     id: string;
-    type: 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'ul' | 'ol' | 'li' | 'blockquote' | 'pre' | 'hr' | 'table' | 'div' | 'img';
+    // 使用内置的 HTMLElementTagNameMap 获取所有标准 HTML 标签，并允许自定义标签
+    // (string & {}) 技巧用于在保留字符串字面量提示的同时，允许任意字符串
+    type: keyof HTMLElementTagNameMap | (string & {});
     content: string; // HTML content or text
     metadata?: any;
 }

@@ -26,9 +26,21 @@ export class LayoutState {
 
     private config: LayoutConfig;
     private PAGE_GAP = 20;
+    
+    // Level 1.5 Estimator Tools
+    private canvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+    private ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null = null;
 
     constructor(config: LayoutConfig) {
         this.config = config;
+        // Initialize canvas for text measurement (lazy init possible, but constructor is fine)
+        if (typeof OffscreenCanvas !== 'undefined') {
+            this.canvas = new OffscreenCanvas(100, 100);
+            this.ctx = this.canvas.getContext('2d');
+        } else if (typeof document !== 'undefined') {
+            this.canvas = document.createElement('canvas');
+            this.ctx = this.canvas.getContext('2d');
+        }
     }
 
     public updateConfig(config: LayoutConfig) {
@@ -55,7 +67,7 @@ export class LayoutState {
         // --- 1. 寻找稳定前缀 ---
         for (let i = 0; i < blocks.length; i++) {
             const block = blocks[i];
-            const h = heights.get(block.id) || 24;
+            const h = heights.get(block.id) || this.estimateHeight(block);
             const pos = this.positions.get(block.id);
 
             const wouldWrap = currentY + h > contentHeight && currentY > 0;
@@ -80,7 +92,7 @@ export class LayoutState {
         if (startIndex < blocks.length) {
             for (let i = startIndex; i < blocks.length; i++) {
                 const block = blocks[i];
-                const h = heights.get(block.id) || 24;
+                const h = heights.get(block.id) || this.estimateHeight(block);
 
                 if (currentY + h > contentHeight && currentY > 0) {
                     currentPageIndex++;
@@ -174,6 +186,62 @@ export class LayoutState {
                 if (!validIds.has(id)) this.positions.delete(id);
             }
         }
+    }
+
+    /**
+     * Level 1.5: Canvas-assisted High Precision Estimation
+     */
+    private estimateHeight(block: Block): number {
+        const contentWidth = this.config.pageWidth - this.config.marginLeft - this.config.marginRight;
+        const fontSize = 16;
+        const lineHeight = 1.5;
+        const lineHeightPx = fontSize * lineHeight;
+
+        // 1. 图片处理：尝试解析属性
+        if (block.type === 'img' || block.content.includes('<img')) {
+            const wMatch = block.content.match(/width=["']?(\d+)/);
+            const hMatch = block.content.match(/height=["']?(\d+)/);
+            if (wMatch && hMatch) {
+                const w = parseInt(wMatch[1]);
+                const h = parseInt(hMatch[1]);
+                // 按比例缩放以适应页面宽度
+                if (w > contentWidth) {
+                    return (h * contentWidth) / w;
+                }
+                return h;
+            }
+            return 300; // 默认图片占位
+        }
+
+        // 2. 标题处理
+        if (['h1', 'h2', 'h3'].includes(block.type)) {
+            return fontSize * 2 + 24; 
+        }
+
+        // 3. 文本测量 (Canvas)
+        const text = block.content.replace(/<[^>]*>/g, '') || ' ';
+        
+        if (this.ctx) {
+            this.ctx.font = `${fontSize}px sans-serif`; // 假设使用系统无衬线字体
+            const metrics = this.ctx.measureText(text);
+            
+            // 考虑单词换行带来的空间浪费，增加 5% 的冗余
+            const totalWidth = metrics.width * 1.05; 
+            
+            const lines = Math.ceil(totalWidth / contentWidth);
+            
+            // 列表特殊处理
+            if (block.type === 'ul' || block.type === 'ol') {
+                 const liCount = (block.content.match(/<li/g) || []).length;
+                 // 至少每项一行
+                 const effectiveLines = Math.max(lines, liCount);
+                 return effectiveLines * lineHeightPx + (liCount * 8); // 8px li间距
+            }
+
+            return lines * lineHeightPx + 16; // 16px 段间距
+        }
+
+        return 40; // 最终兜底
     }
     
     public getVisiblePageRange(scrollTop: number, viewportHeight: number, overscan = 1) {
