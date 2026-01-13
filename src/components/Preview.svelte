@@ -1,8 +1,9 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import PagedRenderer from "./renderers/PagedRenderer.svelte";
-    import { docStore } from '@/stores/docStore.svelte'; // Import docStore
+    import VirtualPagedView from "./incremental/VirtualPagedView.svelte";
+    import { docStore } from '@/stores/docStore.svelte'; 
     import Icon from "@/components/Icon.svelte";
+    import type { Block, LayoutConfig } from "@/lib/incremental-engine/types";
 
     interface Props {
         mode?: "svg" | "image" | "paged";
@@ -32,13 +33,39 @@
     let slider: HTMLInputElement | undefined = $state();
 
     let currentScale = $state(1.0);
-    let isScrolling = false;
     let sliderPercent = $state("20%");
-    let isRefreshing = $state(false); // Refresh state for animation
-    let isDoublePage = false; // Restore Double Page mode state
-    let isHovering = $state(false); // Track mouse hover state for toolbar visibility
+    let isRefreshing = $state(false); 
+    let isHovering = $state(false); 
 
-    let currentPdfFilePath = $derived(docStore.currentFilePath);
+    // Incremental Engine State
+    let blocks = $derived.by(() => {
+        if (!pagedPayload?.html) return [];
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(pagedPayload.html, 'text/html');
+        
+        // Flatten strategy: If body has only 1 child and it's a wrapper div, take its children
+        let children = Array.from(doc.body.children);
+        if (children.length === 1 && children[0].tagName.toLowerCase() === 'div') {
+             children = Array.from(children[0].children);
+        }
+
+        console.log('[IncrementalEngine] Parsed blocks:', children.length, children);
+
+        return children.map((child, i) => ({
+            id: `block-${i}`,
+            type: child.tagName.toLowerCase() as any,
+            content: child.outerHTML
+        }));
+    });
+
+    let layoutConfig: LayoutConfig = $state({
+        pageWidth: 794, // A4 @ 96 DPI
+        pageHeight: 1123,
+        marginTop: 40,
+        marginBottom: 40,
+        marginLeft: 40,
+        marginRight: 40
+    });
 
     const zoomResetIcon = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 11C3.5 11 4.5 7 8 4.5C11.5 2 17 3.5 20 7.5C23 11.5 21.5 17.5 17.5 20.5C13.5 23.5 7.5 22.5 4.5 18.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 5V11H9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -57,8 +84,6 @@
         scale = Math.max(0.5, Math.min(3.0, scale));
         currentScale = scale;
         if (container) {
-            // Apply zoom to container using CSS zoom property
-            // This handles layout and scrollbars automatically in WebKit/Blink
             container.style.zoom = `${currentScale}`;
         }
         updateSliderBackground(currentScale);
@@ -86,16 +111,13 @@
     async function handleRefreshClick() {
         if (isRefreshing || !onrefresh) return;
         isRefreshing = true;
-        const animationDuration = 300; // 0.3s for one spin
+        const animationDuration = 300; 
         const startClickTime = Date.now();
         try {
             await Promise.resolve(onrefresh());
         } finally {
             const elapsedTime = Date.now() - startClickTime;
-            const remainingAnimationTime = Math.max(
-                0,
-                animationDuration - elapsedTime,
-            );
+            const remainingAnimationTime = Math.max(0, animationDuration - elapsedTime);
             setTimeout(() => {
                 isRefreshing = false;
             }, remainingAnimationTime);
@@ -104,10 +126,15 @@
 
     onMount(() => {
         updateSliderBackground(currentScale);
-        // Apply initial zoom
         setZoom(currentScale);
     });
 </script>
+
+<svelte:head>
+    {#if pagedPayload?.styles}
+        {@html `<style>${pagedPayload.styles}</style>`}
+    {/if}
+</svelte:head>
 
 <div
     class="preview-root"
@@ -124,15 +151,10 @@
         onscroll={handleScroll}
     >
         <div id="pages-container" bind:this={container}>
-            {#if pagedPayload}
-                <PagedRenderer
-                    payload={pagedPayload}
-                    isActive={isActive}
-                    onRenderComplete={(duration) => {
-                        if (onRenderStats) onRenderStats({ duration });
-                    }}
-                />
-            {/if}
+            <VirtualPagedView 
+                {blocks} 
+                config={layoutConfig} 
+            />
         </div>
     </div>
 
@@ -179,48 +201,12 @@
 </div>
 
 <style>
-    /* Unified Paper Styles for All Engines */
-    /* .page-sheet: General class for future use */
-    /* .pagedjs_page: Paged.js generated pages */
-    /* .page-wrapper: SVG/Image engine pages */
-    :global(.page-sheet),
-    :global(.pagedjs_page),
-    :global(.page-wrapper) {
-        background: white;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15); /* Slightly darker for better contrast */
-        border-radius: 2px; /* Slight radius */
-        margin-bottom: 20px; /* Spacing between pages */
-        flex: none; /* Prevent shrinking */
-        display: flex; /* Removes bottom gap for images */
-
-        /* Performance & Layout */
-        contain: content;
-        transform: translate3d(0, 0, 0);
-        will-change: transform;
-        position: relative;
-        overflow: hidden;
-    }
-
-    /* Paged.js specific sizing (A4 default) - REMOVED to allow dynamic sizing */
-    :global(.pagedjs_page) {
-        /* width: 595pt; */
-        /* min-height: 842pt; */
-        background-color: white; /* Ensure background matches */
-        margin-bottom: 20px;
-    }
-
-    :global(.page-wrapper) {
-        width: 595pt;
-        height: 842pt;
-    }
-
-    /* Container Styles */
     .preview-root {
         position: relative;
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background-color: #f5f7fa; /* Reverted to previous background */
+        background-color: #f5f7fa;
         display: flex;
         flex-direction: column;
     }
@@ -229,26 +215,20 @@
         flex: 1;
         overflow: auto;
         display: flex;
-        /* Center pages horizontally */
         justify-content: center;
-        padding: 40px; /* Reduced padding since we are centered */
-        /* Force left alignment to override any global center styles */
+        padding: 40px; 
         text-align: left !important;
     }
 
     #pages-container {
-        /* Zoom property handles scaling without transform hacks */
         display: flex;
         flex-direction: column;
         gap: 20px;
-        /* Ensure container width wraps content */
         width: fit-content;
         height: fit-content;
         -webkit-user-select: text;
         user-select: text;
     }
-
-    /* Toolbar Styles */
 
     #toolbar-container {
         position: absolute;
@@ -259,26 +239,23 @@
         justify-content: center;
         z-index: 1000;
         pointer-events: none;
-        transition: opacity 0.3s; /* Reverted to original transition */
+        transition: opacity 0.3s;
     }
 
     #toolbar {
         pointer-events: auto;
-        /* Idle State: Even more subtle */
-        background-color: rgba(0, 0, 0, 0.3); /* Changed from 0.5 to 0.3 */
+        background-color: rgba(0, 0, 0, 0.3);
         backdrop-filter: blur(4px);
         padding: 8px 20px;
         border-radius: 50px;
-        box-shadow: none;
         display: flex;
         align-items: center;
         gap: 15px;
-        color: rgba(255, 255, 255, 0.8); /* Slightly brighter text */
+        color: rgba(255, 255, 255, 0.8);
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     #toolbar:hover {
-        /* Active State: High contrast */
         background-color: rgba(0, 0, 0, 0.85);
         backdrop-filter: blur(10px);
         color: #fff;
@@ -288,8 +265,8 @@
 
     .icon-btn {
         background: transparent;
-        border: 1px solid transparent;
-        color: inherit; /* Inherit from parent for transition */
+        border: none;
+        color: inherit;
         width: 28px;
         height: 28px;
         border-radius: 50%;
@@ -300,26 +277,16 @@
         justify-content: center;
         transition: all 0.2s;
         font-weight: bold;
-        line-height: 1;
-        padding: 0;
     }
 
     .icon-btn:hover {
         background: rgba(255, 255, 255, 0.15);
-        color: #fff;
-    }
-
-    .icon-btn:active {
-        background: rgba(255, 255, 255, 0.25);
-        transform: scale(0.95);
     }
 
     #zoom-label {
         font-size: 14px;
-        font-variant-numeric: tabular-nums;
         min-width: 45px;
         text-align: center;
-        color: inherit; /* Inherit from parent */
     }
 
     input[type="range"] {
@@ -328,21 +295,12 @@
         height: 4px;
         background: transparent;
         cursor: pointer;
-        outline: none;
-        margin: 0;
-        opacity: 0.8;
-        transition: opacity 0.3s;
-    }
-
-    #toolbar:hover input[type="range"] {
-        opacity: 1;
     }
 
     input[type="range"]::-webkit-slider-runnable-track {
         width: 100%;
         height: 4px;
         border-radius: 2px;
-        /* Default: Neutral/Grayish track */
         background: linear-gradient(
             to right,
             rgba(255, 255, 255, 0.6) 0%,
@@ -350,11 +308,9 @@
             rgba(255, 255, 255, 0.2) var(--percent),
             rgba(255, 255, 255, 0.2) 100%
         );
-        transition: background 0.3s;
     }
 
     #toolbar:hover input[type="range"]::-webkit-slider-runnable-track {
-        /* Hover: Blue track */
         background: linear-gradient(
             to right,
             #1677ff 0%,
@@ -370,24 +326,7 @@
         width: 14px;
         border-radius: 50%;
         background: #ffffff;
-        border: 2px solid rgba(255, 255, 255, 0.6); /* Neutral border */
         margin-top: -5px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        transition: transform 0.1s, border-color 0.3s;
-    }
-
-    #toolbar:hover input[type="range"]::-webkit-slider-thumb {
-        border-color: #1677ff; /* Blue border on hover */
-    }
-
-    input[type="range"]:hover::-webkit-slider-thumb {
-        transform: scale(1.2);
-    }
-
-    input[type="range"]:active::-webkit-slider-thumb {
-        transform: scale(1.2);
-        box-shadow: 0 0 0 5px rgba(22, 119, 255, 0.3);
-        border-color: #1677ff;
     }
 
     .refresh-fab {
@@ -398,7 +337,6 @@
         height: 28px;
         border-radius: 50%;
         background: transparent;
-        box-shadow: none;
         border: none;
         cursor: pointer;
         display: flex;
@@ -407,7 +345,6 @@
         z-index: 900;
         color: rgba(0, 0, 0, 0.3);
         transition: all 0.3s;
-        padding: 0;
     }
 
     .refresh-fab:hover {
@@ -420,42 +357,20 @@
     }
 
     @keyframes spin {
-        from {
-            transform: rotate(0deg);
-        }
-        to {
-            transform: rotate(360deg);
-        }
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
     }
 
-    /* --- PRINT STYLES for all modes --- */
-    /* Hides UI elements. Specific page layout is handled by PagedRenderer or Engine */
     @media print {
         :global(body > *:not(.preview-root)),
         #toolbar-container,
         .refresh-fab {
             display: none !important;
         }
-
-        :global(body),
-        :global(html),
-        .preview-root,
-        #viewport,
-        #pages-container {
-            width: 100%;
-            height: auto !important;
-            margin: 0;
-            padding: 0;
-            background: white;
-            overflow: visible !important;
+        .preview-root, #viewport, #pages-container {
             display: block !important;
-        }
-
-        #viewport,
-        #pages-container {
-            padding: 0 !important;
-            text-align: left !important;
-            transform: none !important; /* Disable zoom on print */
+            height: auto !important;
+            background: white;
         }
     }
 </style>
