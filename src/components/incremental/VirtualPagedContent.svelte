@@ -1,7 +1,9 @@
 <script lang="ts">
     import VirtualBlock from './VirtualBlock.svelte';
+    import Measurer from './Measurer.svelte';
     import type { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
+    import type { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
 
     // 接收响应式上下文对象
     // 这是 Svelte 5 手动挂载组件时保持响应性的最佳实践
@@ -11,10 +13,12 @@
             config: LayoutConfig,
             visiblePageIndices: number[],
             blockHeights: Map<string, number>,
-            onHeightChange: (id: string, h: number) => void
+            onHeightChange: (id: string, h: number) => void,
+            scheduler: MeasureScheduler
         }
     } = $props();
 
+    // 在组件内部计算可见范围，确保响应性
 </script>
 
 <div class="virtual-paged-content" style="height: {ctx.layout.totalHeight}px; width: {ctx.config.pageWidth}px;">
@@ -52,6 +56,9 @@
             {/each}
         {/each}
     </div>
+
+    <!-- Hidden Measurer for background height calculation -->
+    <Measurer scheduler={ctx.scheduler} />
 
 </div>
 

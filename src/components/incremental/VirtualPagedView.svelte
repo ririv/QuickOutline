@@ -2,7 +2,9 @@
     import { onMount, onDestroy, mount, unmount } from 'svelte';
     import VirtualPagedContent from './VirtualPagedContent.svelte';
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
+    import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
+    import coreStyles from './virtual-paged-view.css?inline';
 
     let props = $props();
     
@@ -17,10 +19,21 @@
     // State
     const layout = new LayoutState(config);
     const blockHeights = new Map<string, number>();
+    // Scheduler for off-screen measurement
+    const scheduler = new MeasureScheduler((id, height) => {
+        handleBlockHeightChange(id, height);
+    });
+
     let updateScheduled = false;
     let rootEl: HTMLElement | undefined = $state();
     let shadowRoot: ShadowRoot | undefined;
     let mountedComponent: any;
+
+    // Constructable Stylesheets
+    const coreSheet = new CSSStyleSheet();
+    coreSheet.replaceSync(coreStyles);
+    
+    const markdownSheet = new CSSStyleSheet();
 
     // Internal Scroll State
     let internalScrollTop = $state(0);
@@ -28,7 +41,7 @@
     
     // Expose debug info
     (window as any)[`__debug_layout_${debugId}`] = layout;
-
+    
     // Virtualization Calculation
     const effectiveScrollTop = $derived(internalScrollTop || props.scrollTop || 0);
     const effectiveViewportHeight = $derived(internalViewportHeight || props.viewportHeight || 800);
@@ -54,6 +67,20 @@
         });
     }
 
+    function checkUnmeasuredBlocks() {
+        // Idle scanning for unmeasured blocks
+        const run = (window.requestIdleCallback || ((cb: any) => setTimeout(cb, 100)));
+        run(() => {
+            // Priority: measure blocks around current viewport first?
+            // For now, simple linear scan is fine as queue handles deduplication
+            for (const block of blocks) {
+                if (!blockHeights.has(block.id)) {
+                    scheduler.enqueue(block);
+                }
+            }
+        });
+    }
+
     function handleBlockHeightChange(id: string, newHeight: number) {
         const old = blockHeights.get(id);
         if (old === newHeight) return;
@@ -68,7 +95,8 @@
         config,
         visiblePageIndices: [] as number[],
         blockHeights,
-        onHeightChange: handleBlockHeightChange
+        onHeightChange: handleBlockHeightChange,
+        scheduler // Pass scheduler to context
     });
     // Debug exposure
     (window as any)[`__debug_ctx_${debugId}`] = contentContext;
@@ -77,11 +105,10 @@
     $effect(() => {
         contentContext.visiblePageIndices = visiblePageIndices;
         contentContext.config = config;
-        // layout and blockHeights references are stable, no need to update
     });
 
     // Layout Sync Logic
-    $effect(() => { if (blocks) scheduleUpdate(); });
+    $effect(() => { if (blocks) { scheduleUpdate(); checkUnmeasuredBlocks(); } });
     $effect(() => { if (config) { layout.updateConfig(config); scheduleUpdate(); } });
 
     // Shadow DOM Lifecycle
@@ -90,6 +117,9 @@
         
         shadowRoot = rootEl.attachShadow({ mode: 'open' });
         
+        // Apply Constructable Stylesheets
+        shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet];
+
         // Initial Mount with Context
         mountedComponent = mount(VirtualPagedContent, {
             target: shadowRoot,
@@ -124,24 +154,6 @@
                 ro.disconnect();
                 if (mountedComponent) unmount(mountedComponent);
             };
-        }
-    });
-
-    // --- Style Injection using Constructable Stylesheets ---
-    // Efficiently share styles across instances and separate core UI from dynamic markdown styles
-    import coreStyles from './virtual-paged-view.css?inline';
-    
-    // Create sheets once (outside component if possible, but here for simplicity with HMR)
-    // Actually, in Svelte 5 module context is better, but let's keep it local for now to avoid side-effects issues
-    const coreSheet = new CSSStyleSheet();
-    coreSheet.replaceSync(coreStyles);
-    
-    const markdownSheet = new CSSStyleSheet();
-
-    $effect(() => {
-        if (shadowRoot) {
-            // Apply both sheets: Core UI + Dynamic Markdown
-            shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet];
         }
     });
 
