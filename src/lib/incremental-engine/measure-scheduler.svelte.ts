@@ -32,8 +32,16 @@ export class MeasureScheduler {
         this.processing = true;
         
         // 使用 requestIdleCallback 在空闲时测量
-        // 如果浏览器不支持，回退到 setTimeout
-        const run = (window.requestIdleCallback || ((cb) => setTimeout(cb, 50)));
+        // 如果浏览器不支持，回退到 setTimeout 并模拟 deadline
+        const run = window.requestIdleCallback || ((cb: IdleRequestCallback) => {
+            const start = Date.now();
+            return setTimeout(() => {
+                cb({
+                    didTimeout: false,
+                    timeRemaining: () => Math.max(0, 50 - (Date.now() - start))
+                });
+            }, 1);
+        });
 
         run((deadline) => {
             this.processQueue(deadline);

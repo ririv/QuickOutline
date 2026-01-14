@@ -43,12 +43,12 @@
     class="virtual-block"
     data-id={block.id}
     style="
-        transform: translate3d({position.left}px, {position.top}px, 0);
-        width: {position.width}px;
+        transform: translate3d({Math.round(position.left)}px, {Math.round(position.top)}px, 0);
+        width: {Math.floor(position.width)}px;
         height: auto;
         z-index: {zIndex};
         content-visibility: auto;
-        contain-intrinsic-size: {position.width}px {position.height}px;
+        contain-intrinsic-size: {Math.floor(position.width)}px {Math.round(position.height)}px;
         will-change: transform;
     "
 >
