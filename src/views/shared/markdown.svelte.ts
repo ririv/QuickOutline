@@ -11,6 +11,7 @@ import type { EditorMode, StylesConfig } from '@/lib/editor';
 
 import { useAdaptiveDebounce } from '@/lib/composables/useAdaptiveDebounce.ts';
 import { markdownService } from '@/lib/services/MarkdownService.ts';
+import { BlockSplitter, type RawBlock } from '@/lib/editor/block-splitter.ts';
 
 // Define an interface for the editor interaction
 export interface EditorInterface {
@@ -28,23 +29,44 @@ export function useMarkdownActions() {
     });
 
     async function triggerPreview() {
-        // Read directly from store (Single Source of Truth)
         const content = markdownStore.content;
         const tableStyle = markdownStore.tableStyle;
         const enableIndentedCodeBlocks = markdownStore.enableIndentedCodeBlocks;
 
         if (!content) {
-            // Handle empty content if necessary, or just render empty
+            await updatePreview("", tableStyle);
+            return;
         }
 
-        const htmlContent = markdownService.compileHtml(content, {
-            enableIndentedCodeBlocks
+        // Phase 1: Split Structure
+        // Priority: Use blocks from CodeMirror (Stable IDs tracked by Editor)
+        // Fallback: Use Lezer Splitter (Content Hash IDs)
+        let rawBlocks: RawBlock[] = [];
+        if (markdownStore.structuredBlocks && markdownStore.structuredBlocks.length > 0) {
+             rawBlocks = markdownStore.structuredBlocks as RawBlock[];
+        } else {
+             rawBlocks = BlockSplitter.split(content);
+        }
+
+        // Phase 2: Render Content via Markdown-it (High Fidelity)
+        const renderedBlocks = rawBlocks.map((block: RawBlock) => {
+            const html = markdownService.compileHtml(block.content, {
+                enableIndentedCodeBlocks
+            });
+            return {
+                id: block.id,
+                type: block.type,
+                content: html
+            };
         });
 
-        await updatePreview(htmlContent, tableStyle);
+        // Also generate full HTML for Print/PDF export (Legacy support)
+        const fullHtml = renderedBlocks.map((b: {content: string}) => b.content).join('\n');
+
+        await updatePreview(fullHtml, tableStyle, renderedBlocks);
     }
 
-    async function updatePreview(htmlContent: string, tableStyle: StylesConfig['tableStyle']) {
+    async function updatePreview(htmlContent: string, tableStyle: StylesConfig['tableStyle'], blocks?: any[]) {
         const editorThemeCss = getEditorPreviewCss(tableStyle, ".markdown-body");
         
         const generatedCss = `
@@ -53,7 +75,8 @@ export function useMarkdownActions() {
         `;
 
         markdownStore.currentPagedContent = {
-            html: `<div class="markdown-body">${htmlContent}</div>`,
+            html: `<div class="markdown-body">${htmlContent}</div>`, // Keep for PDF export
+            blocks: blocks, // New: Structured Blocks for Incremental Engine
             styles: generatedCss,
             header: markdownStore.headerConfig,
             footer: markdownStore.footerConfig,

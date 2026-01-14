@@ -34,6 +34,9 @@ export class MarkdownState {
     
     // Preview Cache
     currentPagedContent = $state<any>(null);
+    
+    // Structured Blocks from Editor (Stable IDs)
+    structuredBlocks = $state<any[]>([]);
 
     // Actions
     updateContent(newContent: string) {

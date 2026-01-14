@@ -17,6 +17,7 @@ import { markdownKeymap } from './commands';
 import { tableKeymap } from './table-helper';
 import { linkHeadingCompletion } from './autocomplete';
 import { createMdParser } from './markdown-renderer'; // Import the factory function
+import { blockInfoField, getStructuredBlocks } from './id-plugin'; // Import ID tracking plugin
 
 export interface MarkdownEditorOptions {
     initialValue?: string;
@@ -112,6 +113,7 @@ export class MarkdownEditor {
                 showTooltip.compute(['selection'], mathTooltip), // Enable Math Tooltip
                 focusState, // Track focus state
                 previewModeState, // Track preview mode state
+                blockInfoField, // Track Stable Block IDs
                 
                 // Initial editable state (false if starting in preview mode)
                 this.editableCompartment.of(EditorView.editable.of(this.currentMode !== 'preview')),
@@ -223,6 +225,11 @@ export class MarkdownEditor {
             this.mdParser = createMdParser(this.currentParserConfig);
         }
         return this.mdParser.render(this.getValue());
+    }
+
+    // New: Get structured blocks with stable IDs
+    getBlocks() {
+        return getStructuredBlocks(this.view.state);
     }
 
     getStylesConfig(): StylesConfig {

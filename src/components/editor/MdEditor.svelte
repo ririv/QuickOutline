@@ -6,7 +6,7 @@
         value?: string;
         mode?: EditorMode;
         stylesConfig?: Partial<StylesConfig>;
-        onchange?: (val: string) => void;
+        onchange?: (val: string, blocks?: any[]) => void;
     }
 
     let {
@@ -36,7 +36,8 @@
             onChange: (doc) => {
                 if (doc !== value) {
                     value = doc;
-                    onchange?.(doc);
+                    const blocks = editor?.getBlocks();
+                    onchange?.(doc, blocks);
                 }
             }
         });

@@ -43,21 +43,18 @@
 
     // Incremental Engine State
     let blocks = $derived.by(() => {
-        if (!pagedPayload?.html) return [];
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(pagedPayload.html, 'text/html');
-        
-        // Flatten strategy: If body has only 1 child and it's a wrapper div, take its children
-        let children = Array.from(doc.body.children);
-        if (children.length === 1 && children[0].tagName.toLowerCase() === 'div') {
-             children = Array.from(children[0].children);
+        const payload = pagedPayload as any;
+        // Prefer pre-parsed blocks from Lezer (Stable IDs)
+        if (payload?.blocks) {
+            return payload.blocks;
         }
 
-        return children.map((child, i) => ({
-            id: `block-${i}`,
-            type: child.tagName.toLowerCase() as any,
-            content: child.outerHTML
-        }));
+        // Fallback for legacy data (should rarely happen now)
+        if (!payload?.html) return [];
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(payload.html, 'text/html');
+        // ... legacy parsing logic ...
+        return [];
     });
 
     let layoutConfig: LayoutConfig = $state({

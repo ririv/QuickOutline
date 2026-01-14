@@ -10,17 +10,20 @@
   
   import { useMarkdownActions } from '../shared/markdown.svelte.ts';
   import { usePdfPageSizeDetection } from '@/lib/pdf-processing/usePdfPageSizeDetection.svelte';
-  
+
   const { handleRenderStats, debouncedTrigger, triggerPreview, clearDebounce, updatePreview, handleGenerate, saveContent } = useMarkdownActions();
   
   const layoutDetection = usePdfPageSizeDetection(() => markdownStore.insertionConfig.pos);
-  
+
   let editorComponent: MdEditor;
   let previewComponent: Preview;
   
   let activeTab = $derived(appStore.activeTab);
 
-  function debouncedPreview() {
+  function debouncedPreview(doc: string, blocks?: any[]) {
+      if (blocks) {
+          markdownStore.structuredBlocks = blocks;
+      }
       debouncedTrigger(triggerPreview);
   }
 
@@ -81,7 +84,7 @@
       bind:hfLayout={markdownStore.hfLayout}
       showOffset={false}
       onGenerate={handleGenerate} 
-      onParamChange={debouncedPreview}
+      onParamChange={() => debouncedPreview(markdownStore.content)}
       {layoutDetection}
   />
 </main>
