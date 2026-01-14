@@ -4,7 +4,7 @@
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import { unoService } from '@/lib/incremental-engine/unocss-integration';
-    import { coreSheet, createDocumentSheets } from '@/lib/incremental-engine/styles';
+    import { coreSheet, createDocumentSheets, injectKatexStyles } from '@/lib/incremental-engine/styles';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
     
     let props = $props();
@@ -124,8 +124,8 @@
         // Apply Stylesheets
         shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet, unoSheet];
 
-        // Inject 3rd-party Library Resources
-        injectThirdPartyResources(shadowRoot);
+        // Inject KaTeX Styles
+        injectKatexStyles(shadowRoot);
 
         // Mount Content
         mountedComponent = mount(VirtualPagedContent, {
@@ -163,17 +163,6 @@
     $effect(() => {
         if (styles) markdownSheet.replaceSync(styles);
     });
-
-    /**
-     * Helper to inject external resources (CSS/JS) into Shadow DOM
-     */
-    function injectThirdPartyResources(root: ShadowRoot) {
-        // KaTeX Math Typesetting
-        const katexLink = document.createElement('link');
-        katexLink.rel = 'stylesheet';
-        katexLink.href = '/libs/katex.min.css';
-        root.appendChild(katexLink);
-    }
 
 </script>
 

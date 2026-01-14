@@ -17,3 +17,14 @@ export function createDocumentSheets() {
         unoSheet: new CSSStyleSheet()
     };
 }
+
+/**
+ * Injects KaTeX CSS link into a Shadow Root.
+ */
+export function injectKatexStyles(root: ShadowRoot) {
+    const katexLink = document.createElement('link');
+    katexLink.rel = 'stylesheet';
+    katexLink.href = '/libs/katex.min.css';
+    root.appendChild(katexLink);
+}
+
