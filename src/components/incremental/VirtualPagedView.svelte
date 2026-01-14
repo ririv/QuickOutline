@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, mount, unmount } from 'svelte';
+    import { onMount, onDestroy, mount, unmount, untrack } from 'svelte';
     import VirtualPagedContent from './VirtualPagedContent.svelte';
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
@@ -18,7 +18,8 @@
     const debugId = props.debugId || 'default';
 
     // State
-    const layout = new LayoutState(config);
+    // Use untrack to tell Svelte we intentionally only need the initial value here
+    const layout = new LayoutState(untrack(() => config)); 
     const blockHeights = new Map<string, number>();
     const scheduler = new MeasureScheduler((id, height) => {
         handleBlockHeightChange(id, height);
@@ -93,7 +94,7 @@
     // --- Context State for Shadow Component ---
     const contentContext = $state({
         layout,
-        config,
+        get config() { return config; }, 
         visiblePageIndices: [] as number[],
         blockHeights,
         onHeightChange: handleBlockHeightChange,
@@ -107,7 +108,7 @@
     // Synchronize derived values to the context
     $effect(() => {
         contentContext.visiblePageIndices = visiblePageIndices;
-        contentContext.config = config;
+        // config is handled via getter now
     });
 
     // Layout Sync Logic

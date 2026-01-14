@@ -389,7 +389,7 @@
         .refresh-fab {
             display: none !important;
         }
-        .preview-root, #viewport, #pages-container {
+        .preview-root, .viewport-container, #pages-container {
             display: block !important;
             height: auto !important;
             background: white;
