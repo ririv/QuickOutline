@@ -3,16 +3,11 @@
     import VirtualPagedContent from './VirtualPagedContent.svelte';
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
+    import { unoService } from '@/lib/incremental-engine/unocss-integration';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
     import coreStyles from './virtual-paged-view.css?inline';
     
-    // Direct UnoCSS Integration
-    import { createGenerator, type UnoGenerator } from '@unocss/core';
-    import { presetWind3 } from '@unocss/preset-wind3';
-
     let props = $props();
-    
-    // Derived props
     
     // Derived props
     const config = $derived(props.config || {
@@ -34,32 +29,6 @@
     let shadowRoot: ShadowRoot | undefined;
     let mountedComponent: any;
 
-    // UnoCSS Generator (Async Init)
-    let unoGenerator: UnoGenerator | undefined = $state();
-
-    onMount(async () => {
-        try {
-            // Note: In newer UnoCSS versions or specific environments, createGenerator might be async
-            // or return a Promise-like object. Wrapping in await handles both cases.
-            const gen = await createGenerator({
-                presets: [presetWind3()],
-                variants: [
-                    (matcher) => {
-                        if (!matcher.startsWith('markdown-body:')) return matcher;
-                        return {
-                            matcher: matcher.slice(14),
-                            selector: (s) => `.markdown-body ${s}`
-                        }
-                    }
-                ]
-            });
-            unoGenerator = gen;
-            console.log('[UnoCSS] Generator initialized:', gen);
-        } catch (e) {
-            console.error('[UnoCSS] Init failed:', e);
-        }
-    });
-
     // Constructable Stylesheets
     const coreSheet = new CSSStyleSheet();
     coreSheet.replaceSync(coreStyles);
@@ -69,9 +38,6 @@
     // Internal Scroll State
     let internalScrollTop = $state(0);
     let internalViewportHeight = $state(800);
-    
-    // Expose debug info
-    (window as any)[`__debug_layout_${debugId}`] = layout;
     
     // Virtualization Calculation
     const effectiveScrollTop = $derived(internalScrollTop || props.scrollTop || 0);
@@ -109,34 +75,23 @@
         });
     }
 
+    // UnoCSS Integration: Delegated to Service
+    $effect(() => {
+        if (blocks && blocks.length > 0) {
+            const rawHtml = (blocks as Block[]).map((b: Block) => b.content).join('');
+            
+            unoService.generate(rawHtml).then((css) => {
+                if (css) unoSheet.replaceSync(css);
+            });
+        }
+    });
+
     function handleBlockHeightChange(id: string, newHeight: number) {
         const old = blockHeights.get(id);
         if (old === newHeight) return;
         blockHeights.set(id, newHeight);
         scheduleUpdate();
     }
-
-    // UnoCSS Integration: Direct Generation
-    $effect(() => {
-        (window as any).__debug_uno_status = { 
-            hasBlocks: !!blocks && blocks.length > 0, 
-            hasGen: !!unoGenerator 
-        };
-        
-        if (blocks && blocks.length > 0 && unoGenerator) {
-            // Explicitly cast blocks to Block[] to satisfy TS
-            const typedBlocks = blocks as Block[];
-            const rawHtml = typedBlocks.map(b => b.content).join('');
-            
-            unoGenerator.generate(rawHtml).then((result) => {
-                const css = result.css;
-                (window as any).__debug_uno_css_len = css.length;
-                if (css) unoSheet.replaceSync(css);
-            }).catch((e: unknown) => {
-                console.error('[UnoCSS] Generation failed:', e);
-            });
-        }
-    });
 
     // --- Context State for Shadow Component ---
     const contentContext = $state({
@@ -167,11 +122,8 @@
         // Apply Stylesheets
         shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet, unoSheet];
 
-        // Katex Link
-        const katexLink = document.createElement('link');
-        katexLink.rel = 'stylesheet';
-        katexLink.href = '/libs/katex.min.css';
-        shadowRoot.appendChild(katexLink);
+        // Inject 3rd-party Library Resources
+        injectThirdPartyResources(shadowRoot);
 
         // Mount Content
         mountedComponent = mount(VirtualPagedContent, {
@@ -209,6 +161,20 @@
     $effect(() => {
         if (styles) markdownSheet.replaceSync(styles);
     });
+
+    /**
+     * Helper to inject external resources (CSS/JS) into Shadow DOM
+     * This is needed because <link> in head doesn't penetrate Shadow DOM
+     */
+    function injectThirdPartyResources(root: ShadowRoot) {
+        // KaTeX Math Typesetting
+        const katexLink = document.createElement('link');
+        katexLink.rel = 'stylesheet';
+        katexLink.href = '/libs/katex.min.css';
+        root.appendChild(katexLink);
+        
+        // Future: FontAwesome, Highlight.js themes, etc.
+    }
 
 </script>
 
