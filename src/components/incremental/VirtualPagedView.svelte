@@ -4,8 +4,8 @@
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import { unoService } from '@/lib/incremental-engine/unocss-integration';
+    import { coreSheet, createDocumentSheets } from '@/lib/incremental-engine/styles';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
-    import coreStyles from './virtual-paged-view.css?inline';
     
     let props = $props();
     
@@ -29,11 +29,8 @@
     let shadowRoot: ShadowRoot | undefined;
     let mountedComponent: any;
 
-    // Constructable Stylesheets
-    const coreSheet = new CSSStyleSheet();
-    coreSheet.replaceSync(coreStyles);
-    const markdownSheet = new CSSStyleSheet();
-    const unoSheet = new CSSStyleSheet();
+    // Instance-specific stylesheets
+    const { markdownSheet, unoSheet } = createDocumentSheets();
 
     // Internal Scroll State
     let internalScrollTop = $state(0);
@@ -103,6 +100,10 @@
         scheduler
     });
 
+    // Expose debug info
+    (window as any)[`__debug_layout_${debugId}`] = layout;
+    (window as any)[`__debug_ctx_${debugId}`] = contentContext;
+
     // Synchronize derived values to the context
     $effect(() => {
         contentContext.visiblePageIndices = visiblePageIndices;
@@ -164,7 +165,6 @@
 
     /**
      * Helper to inject external resources (CSS/JS) into Shadow DOM
-     * This is needed because <link> in head doesn't penetrate Shadow DOM
      */
     function injectThirdPartyResources(root: ShadowRoot) {
         // KaTeX Math Typesetting
@@ -172,8 +172,6 @@
         katexLink.rel = 'stylesheet';
         katexLink.href = '/libs/katex.min.css';
         root.appendChild(katexLink);
-        
-        // Future: FontAwesome, Highlight.js themes, etc.
     }
 
 </script>
