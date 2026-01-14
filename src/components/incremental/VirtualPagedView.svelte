@@ -5,7 +5,7 @@
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import { unoService } from '@/lib/incremental-engine/unocss-integration';
     import { coreSheet, createDocumentSheets, injectKatexStyles } from '@/lib/incremental-engine/styles';
-    import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
+    import type { Block, LayoutConfig } from '@/lib/incremental-engine/model.ts';
     
     let props = $props();
     

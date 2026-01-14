@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import type { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
-    import type { Block } from '@/lib/incremental-engine/types';
+    import type { Block } from '@/lib/incremental-engine/model.ts';
 
     let { scheduler }: { scheduler: MeasureScheduler } = $props();
 

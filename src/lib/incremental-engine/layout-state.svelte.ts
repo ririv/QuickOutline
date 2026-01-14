@@ -1,4 +1,4 @@
-import type { Block, LayoutConfig } from './types';
+import type { Block, LayoutConfig } from './model.ts';
 
 export interface BlockPosition {
     top: number;

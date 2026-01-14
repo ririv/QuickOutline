@@ -1,4 +1,4 @@
-import type { Block, RenderedBlock, PageLayout, LayoutConfig } from './types';
+import type { Block, RenderedBlock, PageLayout, LayoutConfig } from './model.ts';
 
 export class LayoutManager {
     private config: LayoutConfig;

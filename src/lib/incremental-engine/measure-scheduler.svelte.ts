@@ -1,4 +1,4 @@
-import { type Block } from './types';
+import { type Block } from './model.ts';
 
 export class MeasureScheduler {
     // 待测量队列 (LIFO or FIFO? FIFO usually)

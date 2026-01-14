@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
-    import type { Block } from '@/lib/incremental-engine/types';
+    import type { Block } from '@/lib/incremental-engine/model.ts';
     import type { BlockPosition } from '@/lib/incremental-engine/layout-state.svelte';
 
     interface Props {

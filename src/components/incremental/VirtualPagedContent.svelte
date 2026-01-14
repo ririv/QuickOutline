@@ -2,7 +2,7 @@
     import VirtualBlock from './VirtualBlock.svelte';
     import Measurer from './Measurer.svelte';
     import type { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
-    import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
+    import type { Block, LayoutConfig } from '@/lib/incremental-engine/model.ts';
     import type { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
 
     // 接收响应式上下文对象

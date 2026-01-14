@@ -3,7 +3,7 @@
     import VirtualPagedView from "./incremental/VirtualPagedView.svelte";
     import { docStore } from '@/stores/docStore.svelte'; 
     import Icon from "@/components/Icon.svelte";
-    import type { Block, LayoutConfig } from "@/lib/incremental-engine/types";
+    import type { Block, LayoutConfig } from "@/lib/incremental-engine/model.ts";
 
     interface Props {
         mode?: "svg" | "image" | "paged";
