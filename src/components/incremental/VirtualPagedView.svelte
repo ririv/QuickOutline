@@ -5,8 +5,14 @@
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import type { Block, LayoutConfig } from '@/lib/incremental-engine/types';
     import coreStyles from './virtual-paged-view.css?inline';
+    
+    // Direct UnoCSS Integration
+    import { createGenerator, type UnoGenerator } from '@unocss/core';
+    import { presetWind3 } from '@unocss/preset-wind3';
 
     let props = $props();
+    
+    // Derived props
     
     // Derived props
     const config = $derived(props.config || {
@@ -19,7 +25,6 @@
     // State
     const layout = new LayoutState(config);
     const blockHeights = new Map<string, number>();
-    // Scheduler for off-screen measurement
     const scheduler = new MeasureScheduler((id, height) => {
         handleBlockHeightChange(id, height);
     });
@@ -29,11 +34,37 @@
     let shadowRoot: ShadowRoot | undefined;
     let mountedComponent: any;
 
+    // UnoCSS Generator (Async Init)
+    let unoGenerator: UnoGenerator | undefined = $state();
+
+    onMount(async () => {
+        try {
+            // Note: In newer UnoCSS versions or specific environments, createGenerator might be async
+            // or return a Promise-like object. Wrapping in await handles both cases.
+            const gen = await createGenerator({
+                presets: [presetWind3()],
+                variants: [
+                    (matcher) => {
+                        if (!matcher.startsWith('markdown-body:')) return matcher;
+                        return {
+                            matcher: matcher.slice(14),
+                            selector: (s) => `.markdown-body ${s}`
+                        }
+                    }
+                ]
+            });
+            unoGenerator = gen;
+            console.log('[UnoCSS] Generator initialized:', gen);
+        } catch (e) {
+            console.error('[UnoCSS] Init failed:', e);
+        }
+    });
+
     // Constructable Stylesheets
     const coreSheet = new CSSStyleSheet();
     coreSheet.replaceSync(coreStyles);
-    
     const markdownSheet = new CSSStyleSheet();
+    const unoSheet = new CSSStyleSheet();
 
     // Internal Scroll State
     let internalScrollTop = $state(0);
@@ -68,11 +99,8 @@
     }
 
     function checkUnmeasuredBlocks() {
-        // Idle scanning for unmeasured blocks
         const run = (window.requestIdleCallback || ((cb: any) => setTimeout(cb, 100)));
         run(() => {
-            // Priority: measure blocks around current viewport first?
-            // For now, simple linear scan is fine as queue handles deduplication
             for (const block of blocks) {
                 if (!blockHeights.has(block.id)) {
                     scheduler.enqueue(block);
@@ -88,18 +116,37 @@
         scheduleUpdate();
     }
 
+    // UnoCSS Integration: Direct Generation
+    $effect(() => {
+        (window as any).__debug_uno_status = { 
+            hasBlocks: !!blocks && blocks.length > 0, 
+            hasGen: !!unoGenerator 
+        };
+        
+        if (blocks && blocks.length > 0 && unoGenerator) {
+            // Explicitly cast blocks to Block[] to satisfy TS
+            const typedBlocks = blocks as Block[];
+            const rawHtml = typedBlocks.map(b => b.content).join('');
+            
+            unoGenerator.generate(rawHtml).then((result) => {
+                const css = result.css;
+                (window as any).__debug_uno_css_len = css.length;
+                if (css) unoSheet.replaceSync(css);
+            }).catch((e: unknown) => {
+                console.error('[UnoCSS] Generation failed:', e);
+            });
+        }
+    });
+
     // --- Context State for Shadow Component ---
-    // This object serves as the bridge. It is reactive ($state).
     const contentContext = $state({
         layout,
         config,
         visiblePageIndices: [] as number[],
         blockHeights,
         onHeightChange: handleBlockHeightChange,
-        scheduler // Pass scheduler to context
+        scheduler
     });
-    // Debug exposure
-    (window as any)[`__debug_ctx_${debugId}`] = contentContext;
 
     // Synchronize derived values to the context
     $effect(() => {
@@ -117,22 +164,19 @@
         
         shadowRoot = rootEl.attachShadow({ mode: 'open' });
         
-        // Apply Constructable Stylesheets
-        shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet];
+        // Apply Stylesheets
+        shadowRoot.adoptedStyleSheets = [coreSheet, markdownSheet, unoSheet];
 
-        // Inject 3rd-party Library Styles (KaTeX)
-        // Shadow DOM supports <link> tags, which is the cleanest way to load external CSS
+        // Katex Link
         const katexLink = document.createElement('link');
         katexLink.rel = 'stylesheet';
         katexLink.href = '/libs/katex.min.css';
         shadowRoot.appendChild(katexLink);
 
-        // Initial Mount with Context
+        // Mount Content
         mountedComponent = mount(VirtualPagedContent, {
             target: shadowRoot,
-            props: {
-                ctx: contentContext
-            }
+            props: { ctx: contentContext }
         });
 
         // Setup Scroll Listener
@@ -151,11 +195,9 @@
                 internalViewportHeight = scroller.clientHeight;
             };
             scroller.addEventListener('scroll', update);
-            update(); // initial sync
-            
+            update();
             const ro = new ResizeObserver(update);
             ro.observe(scroller);
-            
             return () => {
                 scroller.removeEventListener('scroll', update);
                 ro.disconnect();
@@ -165,10 +207,7 @@
     });
 
     $effect(() => {
-        // Update markdown sheet when styles change
-        if (styles) {
-            markdownSheet.replaceSync(styles);
-        }
+        if (styles) markdownSheet.replaceSync(styles);
     });
 
 </script>

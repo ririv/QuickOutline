@@ -21,7 +21,7 @@
     // 在组件内部计算可见范围，确保响应性
 </script>
 
-<div class="virtual-paged-content" style="height: {ctx.layout.totalHeight}px; width: {ctx.config.pageWidth}px;">
+<div class="virtual-paged-content markdown-body" style="height: {ctx.layout.totalHeight}px; width: {ctx.config.pageWidth}px;">
     
     <!-- Layer 1: Page Backgrounds -->
     <div class="layer-pages">
