@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
+#![allow(dead_code)] // Allow unused code for modules under development
 
 mod java_sidecar;
 mod printer;
@@ -10,12 +11,10 @@ mod pdf_outline;
 mod external_editor;
 mod pdf_analysis;
 
-use std::sync::Mutex;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri::http::{Response, StatusCode};
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri_plugin_cli::CliExt;
 use log::{info, warn, error};
 
 // Helper function to set up print workspace (now only creates directory and cleans old files)
@@ -31,9 +30,9 @@ fn setup_print_workspace<R: Runtime>(app_handle: &AppHandle<R>) -> Result<PathBu
     if let Ok(entries) = fs::read_dir(&workspace) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_file() {
-                if let Some(filename) = path.file_name().and_then(|s| s.to_str()) {
-                    if (filename.starts_with("print_job_") || filename.starts_with("print_fallback_")) 
+            if path.is_file()
+                && let Some(filename) = path.file_name().and_then(|s| s.to_str())
+                    && (filename.starts_with("print_job_") || filename.starts_with("print_fallback_")) 
                        && filename.ends_with(".html") {
                         if let Err(e) = fs::remove_file(&path) {
                             warn!("Rust Setup: Failed to delete old print job {:?}: {}", path, e);
@@ -41,8 +40,6 @@ fn setup_print_workspace<R: Runtime>(app_handle: &AppHandle<R>) -> Result<PathBu
                             info!("Rust Setup: Cleaned up old print job: {:?}", filename);
                         }
                     }
-                }
-            }
         }
     }
 
@@ -55,24 +52,21 @@ fn cleanup_pdf_workspace<R: Runtime>(app_handle: &AppHandle<R>) -> Result<(), St
         .map_err(|e| format!("Failed to get app data dir: {}", e))?;
     let pdf_workspace = app_data_dir.join("pdf_workspace");
 
-    if pdf_workspace.exists() {
-        if let Ok(entries) = fs::read_dir(&pdf_workspace) {
+    if pdf_workspace.exists()
+        && let Ok(entries) = fs::read_dir(&pdf_workspace) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.is_file() {
-                    if let Some(filename) = path.file_name().and_then(|s| s.to_str()) {
-                        if filename.starts_with("toc_") && filename.ends_with(".pdf") {
+                if path.is_file()
+                    && let Some(filename) = path.file_name().and_then(|s| s.to_str())
+                        && filename.starts_with("toc_") && filename.ends_with(".pdf") {
                             if let Err(e) = fs::remove_file(&path) {
                                 warn!("Rust Setup: Failed to delete PDF temp file {:?}: {}", path, e);
                             } else {
                                 info!("Rust Setup: Cleaned up PDF temp file: {:?}", filename);
                             }
                         }
-                    }
-                }
             }
         }
-    }
     Ok(())
 }
 
@@ -81,11 +75,10 @@ use crate::pdf::page_label::{PageLabel, PageLabelProcessor};
 use crate::pdf::page_label_traits::PageLabelEngine;
 
 fn resolve_dest_path(src_path: &str, dest_path: Option<String>) -> String {
-    if let Some(path) = dest_path {
-        if !path.trim().is_empty() {
+    if let Some(path) = dest_path
+        && !path.trim().is_empty() {
             return path;
         }
-    }
     
     let src = Path::new(src_path);
     let parent = src.parent().unwrap_or(Path::new(""));
@@ -233,8 +226,6 @@ async fn get_print_workspace_path<R: Runtime>(app: AppHandle<R>) -> Result<Strin
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let pdf_worker = pdf::manager::init_pdf_worker();
-
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default()
             .level(log::LevelFilter::Warn) // Global default: only Warn/Error
@@ -248,15 +239,22 @@ pub fn run() {
         .plugin(tauri_plugin_cli::init())
         .manage(external_editor::ExternalEditorState::new())
         .manage(static_server::LocalServerState::new())
-        .manage(pdf_worker.clone())
-        .register_uri_scheme_protocol("pdfstream", move |_app, request| {
+        .register_uri_scheme_protocol("pdfstream", move |app, request| {
             let uri = request.uri();
             let url_str = uri.to_string();
+            
+            // Helper to build error response
+            let error_response = |status: StatusCode, body: Vec<u8>| -> Response<Vec<u8>> {
+                Response::builder()
+                    .status(status)
+                    .body(body)
+                    .unwrap_or_else(|_| Response::new(vec![]))
+            };
             
             // Parse query: pdfstream://render?path=...&page=...&scale=...
             let url = match url::Url::parse(&url_str) {
                 Ok(u) => u,
-                Err(_) => return Response::builder().status(StatusCode::BAD_REQUEST).body(vec![]).unwrap(),
+                Err(_) => return error_response(StatusCode::BAD_REQUEST, vec![]),
             };
 
             let pairs: std::collections::HashMap<_, _> = url.query_pairs().collect();
@@ -265,7 +263,11 @@ pub fn run() {
             let scale = pairs.get("scale").and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
 
             if let (Some(path), Some(page_index)) = (path, page_index) {
-                let state = pdf_worker.clone();
+                let Some(state) = app.app_handle().try_state::<pdf::manager::PdfWorker>() else {
+                    error!("PDF worker state is not initialized");
+                    return error_response(StatusCode::INTERNAL_SERVER_ERROR, b"PDF worker state is not initialized".to_vec());
+                };
+                let state = state.inner().clone();
                 
                 // Execute render synchronously
                 let result = tauri::async_runtime::block_on(async {
@@ -283,20 +285,20 @@ pub fn run() {
                             // The frontend handles invalidation by appending ?v=... to the URL when file changes.
                             .header("Cache-Control", "public, max-age=31536000, immutable") 
                             .body(png_data)
-                            .unwrap();
+                            .unwrap_or_else(|_| Response::new(vec![]));
                     },
                     Ok(Err(e)) => {
                         error!("Protocol Render Error: {}", e);
-                        return Response::builder().status(StatusCode::INTERNAL_SERVER_ERROR).body(e.to_string().into_bytes()).unwrap();
+                        return error_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string().into_bytes());
                     },
                     Err(e) => {
                         error!("Worker Error: {}", e);
-                        return Response::builder().status(StatusCode::INTERNAL_SERVER_ERROR).body(e.to_string().into_bytes()).unwrap();
+                        return error_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string().into_bytes());
                     }
                 }
             }
 
-            Response::builder().status(StatusCode::BAD_REQUEST).body(vec![]).unwrap()
+            error_response(StatusCode::BAD_REQUEST, vec![])
         })
         .setup(move |app| {
             // Setup print workspace on app startup
@@ -309,7 +311,16 @@ pub fn run() {
 
             // Start local static server
             // Pass the resources path ("resources" subfolder inside the resource dir)
-            let resources_path = app.handle().path().resource_dir().ok().map(|p| p.join("resources"));
+            let resource_dir = app.handle().path().resource_dir().ok();
+            let resources_path = resource_dir.as_ref().map(|p| p.join("resources"));
+            let pdfium_search_paths = resource_dir
+                .as_ref()
+                .map(|p| vec![p.join("libs"), p.clone()])
+                .unwrap_or_default();
+            pdf::pdfium_render::configure_pdfium_search_paths(pdfium_search_paths);
+            if !app.manage(pdf::manager::init_pdf_worker()) {
+                return Err("Failed to initialize PDF worker state".into());
+            }
             static_server::start_server(app.handle().clone(), workspace_path, resources_path);
 
             // (可选) 调试时自动打开控制台
@@ -345,14 +356,12 @@ pub fn run() {
             app.run(|app_handle, event| {
                 if let tauri::RunEvent::Exit = event {
                     // Cleanup: Kill active external editor process
-                    if let Some(state) = app_handle.try_state::<external_editor::ExternalEditorState>() {
-                        if let Ok(mut child_guard) = state.active_child.lock() {
-                            if let Some(mut child) = child_guard.take() {
+                    if let Some(state) = app_handle.try_state::<external_editor::ExternalEditorState>()
+                        && let Ok(mut child_guard) = state.active_child.lock()
+                            && let Some(mut child) = child_guard.take() {
                                 let _ = child.kill();
                                 info!("Rust Exit Hook: Killed active external editor.");
                             }
-                        }
-                    }
                 }
             });
         })

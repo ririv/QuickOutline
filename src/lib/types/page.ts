@@ -20,18 +20,43 @@ export interface PageMargins {
     right: number;
 }
 
-export interface PageSize {
+export interface PresetPageSize {
+    type: 'preset';
     size: PaperFormat;
     orientation: 'portrait' | 'landscape';
 }
+
+
+export interface CustomPageSize {
+    type: 'custom';
+    width:  number;
+    height: number;
+}
+
+export type PageSize = PresetPageSize | CustomPageSize;
 
 export interface PageLayout {
     pageSize: PageSize;
     margins: PageMargins;
 }
 
+export interface ColumnLayoutConfig {
+    count: number;
+    direction: 'vertical' | 'horizontal'; // vertical = N-flow (down then right), horizontal = Z-flow (right then down)
+    gap: number; // pt
+    rule: boolean;
+}
+
+export const defaultColumnLayout: ColumnLayoutConfig = {
+    count: 1,
+    direction: 'vertical',
+    gap: 20, 
+    rule: false
+};
+
 export const defaultPageLayout: PageLayout = {
     pageSize: {
+        type: 'preset',
         size: 'A4',
         orientation: 'portrait'
     },

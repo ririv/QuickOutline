@@ -1,9 +1,10 @@
 import tocStyles from './toc.css?inline';
 import { css } from "@/lib/utils/tags";
-import { type PageLayout, PAGE_SIZES_MM } from '@/lib/types/page';
+import { type PageLayout, PAGE_SIZES_MM, defaultColumnLayout, type ColumnLayoutConfig } from '@/lib/types/page';
 import { createElement, Fragment } from '@/lib/utils/jsx';
 import { parseTocLine, scanMathInString } from './parser';
 import katex from 'katex';
+import { generateColumnCss } from '@/lib/templates/utils/column-layout';
 
 interface DotConfig {
     width?: number;
@@ -81,7 +82,8 @@ export function generateTocHtml(
     indentStep: number = 20,
     pageLayout?: PageLayout,
     pageNumberOffset: number = 0, // New param: amount to add to page numbers
-    autoCorrectThreshold: number = 1 // New param: only correct pages >= this value
+    autoCorrectThreshold: number = 1, // New param: only correct pages >= this value
+    columnLayout: ColumnLayoutConfig = defaultColumnLayout // New param: full column config
 ): { html: string, styles: string } {
 
     const lines = content.split('\n');
@@ -92,16 +94,39 @@ export function generateTocHtml(
 
     let pageWidthMm = PAGE_SIZES_MM['A4'][0];
     if (pageLayout) {
-        const size = PAGE_SIZES_MM[pageLayout.pageSize.size] || PAGE_SIZES_MM['A4'];
-        pageWidthMm = pageLayout.pageSize.orientation === 'landscape' ? size[1] : size[0];
+        const ps = pageLayout.pageSize;
+        if (ps.type === 'preset') {
+            const size = PAGE_SIZES_MM[ps.size] || PAGE_SIZES_MM['A4'];
+            pageWidthMm = ps.orientation === 'landscape' ? size[1] : size[0];
+        } else {
+            pageWidthMm = ps.width;
+        }
     }
     const maxWidth = Math.ceil(pageWidthMm * 3.8);
     const dotCount = Math.ceil(maxWidth / dotGap);
 
     // Initial dot generation logic is moved to fixDots.js for dynamic rendering
+    
+    // Generate a unique scope ID to prevent style conflicts during re-renders (double-buffering)
+    const scopeId = `toc-${Math.random().toString(36).substring(2, 8)}`;
+    
+    const { direction } = columnLayout;
+    let columnStyle = '';
+
+    if (columnLayout.count > 1) {
+        // For Grid (Horizontal), we apply styles to the list container (.toc-list)
+        // For Columns (Vertical), we apply styles to the wrapper (.toc-content)
+        const targetSelector = direction === 'horizontal' 
+            ? `.${scopeId}.toc-content .toc-list` 
+            : `.${scopeId}.toc-content`;
+            
+        const itemSelector = `.${scopeId} .toc-item`;
+
+        columnStyle = generateColumnCss(columnLayout, targetSelector, itemSelector);
+    }
 
     const htmlOutput = (
-        <>
+        <div class={`toc-content ${scopeId}`}>
             <h1 class="toc-title">{escapeHtml(title)}</h1>
             <ul class="toc-list" style={{ '--toc-indent-step': `${indentStep}pt` }}>
                 {lines.map(line => {
@@ -199,11 +224,12 @@ export function generateTocHtml(
                     );
                 })}
             </ul>
-        </>
+        </div>
     );
 
     const styles = css`
         ${tocStyles}
+        ${columnStyle}
         .toc-leader {
             display: flex;
             align-items: flex-end;

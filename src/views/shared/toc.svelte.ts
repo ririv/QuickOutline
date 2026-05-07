@@ -5,6 +5,7 @@ import { docStore } from '@/stores/docStore.svelte.ts';
 import { tocStore } from '@/stores/tocStore.svelte.js';
 import { printStore } from '@/stores/printStore.svelte.js';
 import { generateTocHtml, DOT_GAP } from '@/lib/templates/toc/toc-gen/toc-generator.tsx';
+import { PAGE_SIZES_MM } from '@/lib/types/page';
 import { PageSectionTemplate } from '@/lib/templates/PageSectionTemplate.tsx';
 import { generatePageCss } from '@/lib/preview-engine/css-generator.ts';
 import { TocPrintTemplate } from '@/lib/templates/toc/TocPrintTemplate.tsx';
@@ -65,7 +66,8 @@ export function useTocActions() {
                 undefined, // Use default indentStep
                 tocStore.pageLayout,
                 pageOffset,
-                threshold
+                threshold,
+                tocStore.columnLayout
             );
             
             // Update payload in store, which is passed to Preview component
@@ -89,6 +91,7 @@ export function useTocActions() {
             return;
         }
 
+        tocStore.isGenerating = true;
         try {
             // 1. Calculate Links and Resolve Targets
             const rawLinks = getTocLinkData();
@@ -140,7 +143,8 @@ export function useTocActions() {
                 undefined, // Use default indentStep
                 tocStore.pageLayout,
                 pageOffset,
-                threshold
+                threshold,
+                tocStore.columnLayout
             );
             
             const headerHtml = PageSectionTemplate(tocStore.headerConfig);
@@ -166,10 +170,24 @@ export function useTocActions() {
                 modeParam = 'headless_chrome';
             }
 
+            let dimensions: { width: number, height: number } | undefined = undefined;
+            const ps = tocStore.pageLayout.pageSize;
+            if (ps.type === 'preset') {
+                const std = PAGE_SIZES_MM[ps.size] || PAGE_SIZES_MM['A4'];
+                if (ps.orientation === 'landscape') {
+                    dimensions = { width: std[1], height: std[0] };
+                } else {
+                    dimensions = { width: std[0], height: std[1] };
+                }
+            } else {
+                dimensions = { width: ps.width, height: ps.height };
+            }
+
             const pdfPath = await invoke('print_to_pdf', { 
                 html: fullHtml, 
                 filename: filename,
-                mode: modeParam
+                mode: modeParam,
+                dimensions: dimensions
             });
             
             console.log("PDF Generated at:", pdfPath);
@@ -200,6 +218,8 @@ export function useTocActions() {
         } catch (e: any) {
             console.error("Generate failed", e);
             messageStore.add("Failed: " + (e.message || e), "ERROR");
+        } finally {
+            tocStore.isGenerating = false;
         }
     }
 

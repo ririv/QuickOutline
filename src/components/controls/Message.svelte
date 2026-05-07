@@ -1,15 +1,22 @@
 <script lang="ts">
-    import { fade, slide } from 'svelte/transition';
+    import { slide } from 'svelte/transition';
     import { onMount } from 'svelte';
-    import { messageStore, type MessageType } from '@/stores/messageStore.svelte.ts';
 
-    interface Props {
+    // 直接在组件中定义并导出类型
+    export type MessageType = 'SUCCESS' | 'INFO' | 'WARNING' | 'ERROR';
+
+    export interface Message {
         id: number;
         text: string;
         type: MessageType;
         duration?: number;
     }
-    let { id, text, type, duration = 3000 }: Props = $props();
+
+    interface Props extends Message {
+        onClose: () => void;
+    }
+
+    let { id, text, type, duration = 3000, onClose }: Props = $props();
 
     const icons = {
         SUCCESS: `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.00002 16.0001L5.00002 12.0001L6.41002 10.5901L9.00002 13.1701L17.59 4.59009L19 6.00009L9.00002 16.0001Z" fill="currentColor"/></svg>`,
@@ -18,15 +25,15 @@
         ERROR: `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.47 2 2 6.47 2 12C2 17.53 6.47 22 12 22C17.53 22 22 17.53 22 12C22 6.47 17.53 2 12 2ZM17 15.59L15.59 17L12 13.41L8.41 17L7 15.59L10.59 12L7 8.41L8.41 7L12 10.59L15.59 7L17 8.41L13.41 12L17 15.59Z" fill="currentColor"/></svg>`
     };
 
-    let timer: number;
-    let remaining = duration;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let remaining = $state(0);
     let startTime: number;
 
     function startTimer() {
         if (remaining <= 0) return;
         startTime = Date.now();
         clearTimeout(timer);
-        timer = setTimeout(() => messageStore.remove(id), remaining);
+        timer = setTimeout(() => onClose(), remaining);
     }
 
     function pauseTimer() {
@@ -35,6 +42,7 @@
     }
 
     onMount(() => {
+        remaining = duration;
         startTimer();
     });
 
@@ -53,7 +61,7 @@
     <div class="text">
         {text}
     </div>
-    <button class="close-btn" onclick={() => messageStore.remove(id)}>
+    <button class="close-btn" onclick={() => onClose()}>
         &times;
     </button>
 </div>
