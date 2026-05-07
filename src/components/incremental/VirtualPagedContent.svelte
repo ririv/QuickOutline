@@ -58,7 +58,10 @@
     </div>
 
     <!-- Hidden Measurer for background height calculation -->
-    <Measurer scheduler={ctx.scheduler} />
+    <Measurer
+        scheduler={ctx.scheduler}
+        width={Math.max(0, ctx.config.pageWidth - ctx.config.marginLeft - ctx.config.marginRight)}
+    />
 
 </div>
 

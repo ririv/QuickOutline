@@ -41,6 +41,7 @@
                 }
             }
         });
+        onchange?.(value, editor.getBlocks());
     });
 
     onDestroy(() => {

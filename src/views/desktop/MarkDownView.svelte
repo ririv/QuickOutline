@@ -4,7 +4,7 @@
   import Preview from '../../components/Preview.svelte';
   import MarkdownStatusBar from './MarkdownStatusBar.svelte';
   import PageFrame from '../../components/headerfooter/PageFrame.svelte';
-  import { onMount, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { markdownStore, MARKDOWN_DEFAULT_FOOTER_CONTENT } from '@/stores/markdownStore.svelte.js';
   import { appStore, FnTab } from '@/stores/appStore.svelte.ts';
   
@@ -32,7 +32,7 @@
       debouncedTrigger(triggerPreview);
   }
 
-  // No onMount init needed - MdEditor handles it declaratively
+  // MdEditor emits its initial stable block list after mounting.
   
   onDestroy(() => {
       clearDebounce();

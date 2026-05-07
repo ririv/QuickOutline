@@ -1,9 +1,21 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import VirtualPagedView from "./incremental/VirtualPagedView.svelte";
-    import { docStore } from '@/stores/docStore.svelte'; 
     import Icon from "@/components/Icon.svelte";
     import type { Block, LayoutConfig } from "@/lib/incremental-engine/model.ts";
+    import { PAGE_SIZES_MM, type HeaderFooterLayout, type PageLayout } from "@/lib/types/page.ts";
+
+    const MM_TO_CSS_PX = 96 / 25.4;
+
+    type PagedPayload = {
+        html: string;
+        styles: string;
+        header: any;
+        footer: any;
+        blocks?: Block[];
+        pageLayout?: PageLayout;
+        hfLayout?: HeaderFooterLayout;
+    };
 
     interface Props {
         mode?: "svg" | "image" | "paged";
@@ -11,12 +23,7 @@
         onScroll?: (top: number) => void;
         onRenderStats?: (stats: { duration: number }) => void;
         isActive?: boolean;
-        pagedPayload?: {
-            html: string;
-            styles: string;
-            header: any;
-            footer: any;
-        } | null;
+        pagedPayload?: PagedPayload | null;
     }
 
     let {
@@ -42,29 +49,60 @@
     let viewportHeight = $state(800);
 
     // Incremental Engine State
+    function pageLayoutToConfig(pageLayout?: PageLayout): LayoutConfig {
+        const pageSize = pageLayout?.pageSize;
+        let widthMm = PAGE_SIZES_MM.A4[0];
+        let heightMm = PAGE_SIZES_MM.A4[1];
+
+        if (pageSize?.type === 'preset') {
+            const preset = PAGE_SIZES_MM[pageSize.size] ?? PAGE_SIZES_MM.A4;
+            if (pageSize.orientation === 'landscape') {
+                widthMm = preset[1];
+                heightMm = preset[0];
+            } else {
+                widthMm = preset[0];
+                heightMm = preset[1];
+            }
+        } else if (pageSize?.type === 'custom') {
+            widthMm = pageSize.width;
+            heightMm = pageSize.height;
+        }
+
+        const margins = pageLayout?.margins ?? { top: 20, bottom: 20, left: 20, right: 20 };
+
+        return {
+            pageWidth: Math.max(1, widthMm * MM_TO_CSS_PX),
+            pageHeight: Math.max(1, heightMm * MM_TO_CSS_PX),
+            marginTop: Math.max(0, margins.top * MM_TO_CSS_PX),
+            marginBottom: Math.max(0, margins.bottom * MM_TO_CSS_PX),
+            marginLeft: Math.max(0, margins.left * MM_TO_CSS_PX),
+            marginRight: Math.max(0, margins.right * MM_TO_CSS_PX)
+        };
+    }
+
+    function htmlToBlocks(html: string): Block[] {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const root = doc.body.querySelector('.markdown-body') ?? doc.body;
+        return Array.from(root.children).map((element, index) => ({
+            id: `legacy-${index}`,
+            type: element.tagName.toLowerCase(),
+            content: element.outerHTML
+        }));
+    }
+
     let blocks = $derived.by(() => {
-        const payload = pagedPayload as any;
+        const payload = pagedPayload;
         // Prefer pre-parsed blocks from Lezer (Stable IDs)
-        if (payload?.blocks) {
+        if (payload?.blocks && payload.blocks.length > 0) {
             return payload.blocks;
         }
 
-        // Fallback for legacy data (should rarely happen now)
+        // Fallback for legacy data when the editor has not supplied stable blocks yet.
         if (!payload?.html) return [];
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(payload.html, 'text/html');
-        // ... legacy parsing logic ...
-        return [];
+        return htmlToBlocks(payload.html);
     });
 
-    let layoutConfig: LayoutConfig = $state({
-        pageWidth: 794, // A4 @ 96 DPI
-        pageHeight: 1123,
-        marginTop: 40,
-        marginBottom: 40,
-        marginLeft: 40,
-        marginRight: 40
-    });
+    const layoutConfig = $derived(pageLayoutToConfig(pagedPayload?.pageLayout));
 
     const zoomResetIcon = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 11C3.5 11 4.5 7 8 4.5C11.5 2 17 3.5 20 7.5C23 11.5 21.5 17.5 17.5 20.5C13.5 23.5 7.5 22.5 4.5 18.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 5V11H9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -166,6 +204,7 @@
                 {scrollTop}
                 {viewportHeight}
                 styles={pagedPayload?.styles || ''}
+                onRenderStats={isActive ? onRenderStats : undefined}
                 debugId="preview"
             />
         </div>

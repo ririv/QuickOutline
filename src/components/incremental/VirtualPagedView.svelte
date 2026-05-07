@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, mount, unmount, untrack } from 'svelte';
+    import { onMount, mount, unmount, untrack } from 'svelte';
     import VirtualPagedContent from './VirtualPagedContent.svelte';
     import { LayoutState } from '@/lib/incremental-engine/layout-state.svelte';
     import { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
@@ -16,16 +16,19 @@
     const blocks = $derived(props.blocks || []);
     const styles = $derived(props.styles || ''); 
     const debugId = props.debugId || 'default';
+    const onRenderStats = $derived(props.onRenderStats);
 
     // State
     // Use untrack to tell Svelte we intentionally only need the initial value here
     const layout = new LayoutState(untrack(() => config)); 
     const blockHeights = new Map<string, number>();
+    const blockContentKeys = new Map<string, string>();
     const scheduler = new MeasureScheduler((id, height) => {
         handleBlockHeightChange(id, height);
     });
 
     let updateScheduled = false;
+    let measurementContextKey = '';
     let rootEl: HTMLElement | undefined = $state();
     let shadowRoot: ShadowRoot | undefined;
     let mountedComponent: any;
@@ -57,20 +60,54 @@
         if (updateScheduled) return;
         updateScheduled = true;
         requestAnimationFrame(() => {
+            const startedAt = performance.now();
             layout.syncLayout(blocks, blockHeights);
             updateScheduled = false;
+            onRenderStats?.({ duration: performance.now() - startedAt });
         });
     }
 
-    function checkUnmeasuredBlocks() {
+    function reconcileBlockMeasurements() {
+        const validIds = new Set<string>();
+        for (const block of blocks as Block[]) {
+            validIds.add(block.id);
+            const contentKey = `${block.type}\n${block.content}`;
+            if (blockContentKeys.get(block.id) !== contentKey) {
+                blockContentKeys.set(block.id, contentKey);
+                blockHeights.delete(block.id);
+                scheduler.enqueue(block);
+            }
+        }
+
+        for (const id of Array.from(blockContentKeys.keys())) {
+            if (!validIds.has(id)) {
+                blockContentKeys.delete(id);
+                blockHeights.delete(id);
+            }
+        }
+    }
+
+    function enqueueUnmeasuredBlocks() {
         const run = (window.requestIdleCallback || ((cb: any) => setTimeout(cb, 100)));
         run(() => {
-            for (const block of blocks) {
+            for (const block of blocks as Block[]) {
                 if (!blockHeights.has(block.id)) {
                     scheduler.enqueue(block);
                 }
             }
         });
+    }
+
+    function buildMeasurementContextKey() {
+        return [
+            config.pageWidth,
+            config.pageHeight,
+            config.marginTop,
+            config.marginBottom,
+            config.marginLeft,
+            config.marginRight,
+            styles
+        ].join('|');
     }
 
     // UnoCSS Integration: Delegated to Service
@@ -85,6 +122,7 @@
     });
 
     function handleBlockHeightChange(id: string, newHeight: number) {
+        if (!blockContentKeys.has(id)) return;
         const old = blockHeights.get(id);
         if (old === newHeight) return;
         blockHeights.set(id, newHeight);
@@ -112,8 +150,25 @@
     });
 
     // Layout Sync Logic
-    $effect(() => { if (blocks) { scheduleUpdate(); checkUnmeasuredBlocks(); } });
-    $effect(() => { if (config) { layout.updateConfig(config); scheduleUpdate(); } });
+    $effect(() => {
+        if (blocks) {
+            reconcileBlockMeasurements();
+            scheduleUpdate();
+            enqueueUnmeasuredBlocks();
+        }
+    });
+    $effect(() => {
+        if (config) {
+            const nextKey = buildMeasurementContextKey();
+            if (measurementContextKey && measurementContextKey !== nextKey) {
+                blockHeights.clear();
+            }
+            measurementContextKey = nextKey;
+            layout.updateConfig(config);
+            scheduleUpdate();
+            enqueueUnmeasuredBlocks();
+        }
+    });
 
     // Shadow DOM Lifecycle
     onMount(() => {
@@ -143,21 +198,29 @@
             scroller = scroller.parentElement;
         }
 
+        let ro: ResizeObserver | undefined;
+        let update: (() => void) | undefined;
         if (scroller) {
-            const update = () => {
+            update = () => {
                 internalScrollTop = scroller.scrollTop;
                 internalViewportHeight = scroller.clientHeight;
             };
             scroller.addEventListener('scroll', update);
             update();
-            const ro = new ResizeObserver(update);
+            ro = new ResizeObserver(update);
             ro.observe(scroller);
-            return () => {
-                scroller.removeEventListener('scroll', update);
-                ro.disconnect();
-                if (mountedComponent) unmount(mountedComponent);
-            };
         }
+
+        return () => {
+            if (scroller && update) scroller.removeEventListener('scroll', update);
+            ro?.disconnect();
+            if (mountedComponent) {
+                unmount(mountedComponent);
+                mountedComponent = undefined;
+            }
+            delete (window as any)[`__debug_layout_${debugId}`];
+            delete (window as any)[`__debug_ctx_${debugId}`];
+        };
     });
 
     $effect(() => {

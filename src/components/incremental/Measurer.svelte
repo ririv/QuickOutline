@@ -3,10 +3,11 @@
     import type { MeasureScheduler } from '@/lib/incremental-engine/measure-scheduler.svelte';
     import type { Block } from '@/lib/incremental-engine/model.ts';
 
-    let { scheduler }: { scheduler: MeasureScheduler } = $props();
+    let { scheduler, width }: { scheduler: MeasureScheduler; width: number } = $props();
 
     let container: HTMLElement | undefined = $state();
     let currentBlock = $derived(scheduler.currentBlock);
+    let currentMeasurementToken = $derived(scheduler.currentMeasurementToken);
 
     $effect(() => {
         if (currentBlock && container) {
@@ -18,7 +19,8 @@
 
     onMount(() => {
         const ro = new ResizeObserver((entries) => {
-            if (!currentBlock) return;
+            const block = currentBlock;
+            if (!block) return;
             
             for (const entry of entries) {
                 const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
@@ -26,8 +28,10 @@
                     // 测量完成，通知调度器
                     // 使用 setTimeout 避免 "ResizeObserver loop limit exceeded"
                     // 并给 Svelte 一点时间清理
+                    const id = block.id;
+                    const token = currentMeasurementToken;
                     setTimeout(() => {
-                        scheduler.resolve(currentBlock!.id, height);
+                        scheduler.resolve(id, token, height);
                     }, 0);
                 }
             }
@@ -43,6 +47,7 @@
     bind:this={container}
     class="measurer-container"
     aria-hidden="true"
+    style="width: {width}px;"
 >
     {#if currentBlock}
         <div class="virtual-block measure-target">
@@ -65,7 +70,7 @@
         left: 0;
         visibility: hidden; /* 关键：不可见但保留布局 */
         pointer-events: none;
-        width: 100%; /* 宽度必须与真实页面一致 */
+        width: 100%;
         z-index: -1;
     }
 

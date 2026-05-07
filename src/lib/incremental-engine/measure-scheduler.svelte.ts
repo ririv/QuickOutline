@@ -4,10 +4,12 @@ export class MeasureScheduler {
     // 待测量队列 (LIFO or FIFO? FIFO usually)
     private queue: Block[] = [];
     private processing = false;
+    private nextToken = 0;
     
     // 当前正在测量的任务
     // 使用 $state 暴露给 Svelte 组件进行渲染
     public currentBlock = $state<Block | null>(null);
+    public currentMeasurementToken = $state(0);
 
     // 回调函数：当测量完成时调用
     private onMeasure: (id: string, height: number) => void;
@@ -18,8 +20,19 @@ export class MeasureScheduler {
 
     public enqueue(block: Block) {
         // 简单去重
-        if (this.queue.find(b => b.id === block.id)) return;
-        if (this.currentBlock?.id === block.id) return;
+        const queuedIndex = this.queue.findIndex(b => b.id === block.id);
+        if (queuedIndex >= 0) {
+            this.queue[queuedIndex] = block;
+            return;
+        }
+        if (this.currentBlock?.id === block.id) {
+            this.queue.unshift(block);
+            this.currentBlock = null;
+            this.currentMeasurementToken = ++this.nextToken;
+            this.processing = false;
+            this.schedule();
+            return;
+        }
         
         this.queue.push(block);
         this.schedule();
@@ -70,6 +83,7 @@ export class MeasureScheduler {
     private measureOne(block: Block) {
         // 设置当前块，触发 Measurer 组件渲染
         this.currentBlock = block;
+        this.currentMeasurementToken = ++this.nextToken;
         
         // 这里的逻辑是：
         // 1. 设置 currentBlock
@@ -79,7 +93,9 @@ export class MeasureScheduler {
     }
 
     // 由 Measurer 组件调用
-    public resolve(id: string, height: number) {
+    public resolve(id: string, token: number, height: number) {
+        if (this.currentBlock?.id !== id || this.currentMeasurementToken !== token) return;
+
         // 报告高度
         this.onMeasure(id, height);
         

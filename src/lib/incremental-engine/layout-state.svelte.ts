@@ -57,8 +57,8 @@ export class LayoutState {
             return;
         }
 
-        const contentHeight = this.config.pageHeight - this.config.marginTop - this.config.marginBottom;
-        const contentWidth = this.config.pageWidth - this.config.marginLeft - this.config.marginRight;
+        const contentHeight = Math.max(1, this.config.pageHeight - this.config.marginTop - this.config.marginBottom);
+        const contentWidth = Math.max(1, this.config.pageWidth - this.config.marginLeft - this.config.marginRight);
 
         let currentY = 0;
         let currentPageIndex = 0;
@@ -146,22 +146,19 @@ export class LayoutState {
 
     private updatePageInfo(blocks: Block[]) {
         let maxPage = 0;
-        if (blocks.length > 0) {
-            const lastBlock = blocks[blocks.length - 1];
-            const lastPos = this.positions.get(lastBlock.id);
-            if (lastPos) maxPage = lastPos.pageIndex;
+        for (const block of blocks) {
+            const pos = this.positions.get(block.id);
+            if (pos) maxPage = Math.max(maxPage, pos.pageIndex);
         }
         
         const totalPages = maxPage + 1;
         this.totalHeight = totalPages * (this.config.pageHeight + this.PAGE_GAP);
         
-        if (this.pages.length !== totalPages) {
-            const newPages = [];
-            for (let i = 0; i < totalPages; i++) {
-                newPages.push({ index: i, top: (this.config.pageHeight + this.PAGE_GAP) * i });
-            }
-            this.pages = newPages;
+        const newPages = [];
+        for (let i = 0; i < totalPages; i++) {
+            newPages.push({ index: i, top: (this.config.pageHeight + this.PAGE_GAP) * i });
         }
+        this.pages = newPages;
 
         const newPageBlocks = new Map<number, Block[]>();
         for (let i = 0; i <= maxPage; i++) {
@@ -180,11 +177,9 @@ export class LayoutState {
     }
 
     private cleanupOrphans(currentBlocks: Block[]) {
-        if (this.positions.size > currentBlocks.length) {
-            const validIds = new Set(currentBlocks.map(b => b.id));
-            for (const id of this.positions.keys()) {
-                if (!validIds.has(id)) this.positions.delete(id);
-            }
+        const validIds = new Set(currentBlocks.map(b => b.id));
+        for (const id of this.positions.keys()) {
+            if (!validIds.has(id)) this.positions.delete(id);
         }
     }
 
@@ -192,7 +187,7 @@ export class LayoutState {
      * Level 1.5: Canvas-assisted High Precision Estimation
      */
     private estimateHeight(block: Block): number {
-        const contentWidth = this.config.pageWidth - this.config.marginLeft - this.config.marginRight;
+        const contentWidth = Math.max(1, this.config.pageWidth - this.config.marginLeft - this.config.marginRight);
         const fontSize = 16;
         const lineHeight = 1.5;
         const lineHeightPx = fontSize * lineHeight;
