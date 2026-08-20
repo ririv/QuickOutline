@@ -5,6 +5,12 @@ import { findNode, getVisibleNodes, insertNode, moveNode, removeNode } from 'out
 import { useMemo, useState } from 'react';
 
 import { createOutlineNode, toApiBookmark } from '../../domain/outline';
+import {
+  createPageOffsetInput,
+  parsePageOffsetInput,
+  requirePageOffset,
+  type PageOffsetInput,
+} from '../../domain/pageOffset';
 import { documentSession, type DocumentSession } from '../../domain/session';
 import { writeOutputPdf } from '../../services/localFile';
 import { writeOutlineLocally } from '../../wasm/runtime';
@@ -19,8 +25,15 @@ export default function EditorPage() {
   const [session, setSession] = useState<DocumentSession | null>(() => documentSession.get());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [screen, setScreen] = useState<ScreenState>({ type: 'ready' });
+  const [offsetInput, setOffsetInput] = useState<PageOffsetInput>(() => (
+    createPageOffsetInput(documentSession.get()?.offset ?? 0)
+  ));
 
-  useDidShow(() => setSession(documentSession.get()));
+  useDidShow(() => {
+    const current = documentSession.get();
+    setSession(current);
+    setOffsetInput(createPageOffsetInput(current?.offset ?? 0));
+  });
   const nodes = useMemo(() => session ? getVisibleNodes(session.root.children) : [], [session]);
   const selected = useMemo(() => {
     if (!session || !selectedId) return null;
@@ -82,11 +95,26 @@ export default function EditorPage() {
     });
   };
 
+  const updateOffset = (text: string) => {
+    const nextInput = parsePageOffsetInput(text);
+    setOffsetInput(nextInput);
+    if (!session || nextInput.type !== 'valid') return;
+    const nextSession = { ...session, offset: nextInput.value };
+    documentSession.set(nextSession);
+    setSession(nextSession);
+    setScreen({ type: 'ready' });
+  };
+
   const generatePdf = async () => {
     if (!session) return;
     try {
       setScreen({ type: 'saving' });
-      const output = await writeOutlineLocally(session.pdfBytes, toApiBookmark(session.root));
+      const offset = requirePageOffset(offsetInput);
+      const output = await writeOutlineLocally(
+        session.pdfBytes,
+        toApiBookmark(session.root),
+        offset,
+      );
       const outputPath = await writeOutputPdf(output);
       await Taro.openDocument({
         filePath: outputPath,
@@ -127,16 +155,6 @@ export default function EditorPage() {
           </View>
         ))}
       </ScrollView>
-      <View className='toolbar'>
-        <Button size='mini' onClick={addTopLevel}>一级</Button>
-        <Button size='mini' disabled={!selected} onClick={() => addRelative('after')}>同级</Button>
-        <Button size='mini' disabled={!selected} onClick={() => addRelative('inside')}>子级</Button>
-        <Button size='mini' disabled={!selected} onClick={() => moveSelected('up')}>上移</Button>
-        <Button size='mini' disabled={!selected} onClick={() => moveSelected('down')}>下移</Button>
-        <Button size='mini' disabled={!selected} onClick={() => moveSelected('promote')}>升级</Button>
-        <Button size='mini' disabled={!selected} onClick={() => moveSelected('demote')}>降级</Button>
-        <Button size='mini' className='danger' disabled={!selected} onClick={removeSelected}>删除</Button>
-      </View>
       {selected && (
         <View className='node-editor'>
           <View className='field'>
@@ -149,6 +167,40 @@ export default function EditorPage() {
           </View>
         </View>
       )}
+      <View className='toolbar'>
+        <View className='toolbar-group'>
+          <Text className='toolbar-label'>新增</Text>
+          <View className='toolbar-actions toolbar-actions-create'>
+            <Button size='mini' onClick={addTopLevel}>一级</Button>
+            <Button size='mini' disabled={!selected} onClick={() => addRelative('after')}>同级</Button>
+            <Button size='mini' disabled={!selected} onClick={() => addRelative('inside')}>子级</Button>
+          </View>
+        </View>
+        <View className='toolbar-group'>
+          <Text className='toolbar-label'>调整</Text>
+          <View className='toolbar-actions toolbar-actions-adjust'>
+            <Button size='mini' disabled={!selected} onClick={() => moveSelected('up')}>上移</Button>
+            <Button size='mini' disabled={!selected} onClick={() => moveSelected('down')}>下移</Button>
+            <Button size='mini' disabled={!selected} onClick={() => moveSelected('promote')}>升级</Button>
+            <Button size='mini' disabled={!selected} onClick={() => moveSelected('demote')}>降级</Button>
+            <Button size='mini' className='danger' disabled={!selected} onClick={removeSelected}>删除</Button>
+          </View>
+        </View>
+        <View className='toolbar-group'>
+          <Text className='toolbar-label'>页码</Text>
+          <View className='offset-setting'>
+            <Text className='offset-name'>偏移量</Text>
+            <Input
+              className={`offset-input ${offsetInput.type === 'invalid' ? 'invalid' : ''}`}
+              type='number'
+              value={offsetInput.text}
+              placeholder='0'
+              onInput={(event) => updateOffset(event.detail.value)}
+            />
+            <Text className='offset-hint'>实际页 = 目录页 + 偏移量</Text>
+          </View>
+        </View>
+      </View>
     </View>
   );
 }

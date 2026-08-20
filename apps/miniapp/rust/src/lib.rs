@@ -4,7 +4,7 @@ use std::ptr;
 
 use outline_core::pdf_outline::io::{get_outline_from_bytes, set_outline_on_bytes};
 use outline_core::pdf_outline::model::{Bookmark, ViewScaleType};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 const RESULT_OUTLINE: i32 = 1;
 const RESULT_PDF: i32 = 2;
@@ -35,6 +35,13 @@ enum ErrorCode {
     InvalidOutline,
     PdfWriteFailed,
     SerializationFailed,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteRequest {
+    outline: Bookmark,
+    offset: i32,
 }
 
 #[unsafe(no_mangle)]
@@ -119,8 +126,8 @@ pub unsafe extern "C" fn qo_write_outline(io_pointer: u32) -> u32 {
         std::slice::from_raw_parts(outline_pointer as *const u8, outline_length as usize)
     };
     write_stage(io_pointer, 2);
-    let outline = match serde_json::from_slice::<Bookmark>(outline_json) {
-        Ok(outline) => outline,
+    let request = match serde_json::from_slice::<WriteRequest>(outline_json) {
+        Ok(request) => request,
         Err(error) => {
             write_error(io_pointer, ErrorCode::InvalidOutline, error.to_string());
             return ENTRY_COMPLETE;
@@ -128,7 +135,12 @@ pub unsafe extern "C" fn qo_write_outline(io_pointer: u32) -> u32 {
     };
 
     write_stage(io_pointer, 3);
-    match set_outline_on_bytes(pdf, outline, 0, ViewScaleType::None) {
+    match set_outline_on_bytes(
+        pdf,
+        request.outline,
+        request.offset,
+        ViewScaleType::None,
+    ) {
         Ok(output) => write_result(io_pointer, OperationResult::Pdf(output)),
         Err(error) => write_error(io_pointer, ErrorCode::PdfWriteFailed, error.to_string()),
     }

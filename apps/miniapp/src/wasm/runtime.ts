@@ -10,7 +10,7 @@ export type LocalOutlineDocument = ApiOutlineDocument;
 
 type WorkerRequest =
   | { type: 'readOutline'; requestId: number; pdf: ArrayBuffer }
-  | { type: 'writeOutline'; requestId: number; pdf: ArrayBuffer; outline: ApiBookmark };
+  | { type: 'writeOutline'; requestId: number; pdf: ArrayBuffer; outline: ApiBookmark; offset: number };
 
 type WorkerResponse =
   | { type: 'outlineReady'; requestId: number; documentJson: string }
@@ -59,12 +59,14 @@ export function readOutlineLocally(pdf: ArrayBuffer): Promise<LocalOutlineDocume
 export function writeOutlineLocally(
   pdf: ArrayBuffer,
   outline: ApiBookmark,
+  offset: number,
 ): Promise<ArrayBuffer> {
   return sendRequest<ArrayBuffer>('pdf', (requestId) => ({
     type: 'writeOutline',
     requestId,
     pdf,
     outline,
+    offset,
   }));
 }
 

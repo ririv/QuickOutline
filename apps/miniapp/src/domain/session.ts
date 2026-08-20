@@ -3,6 +3,7 @@ import type { BookmarkUI } from 'outline-parser/bookmark';
 export type DocumentSession = {
   fileName: string;
   pageCount: number;
+  offset: number;
   pdfBytes: ArrayBuffer;
   root: BookmarkUI;
 };

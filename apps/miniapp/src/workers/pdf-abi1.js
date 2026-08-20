@@ -20,7 +20,7 @@ worker.onMessage(async (message) => {
       const documentJson = await readOutline(message.pdf);
       worker.postMessage({ type: 'outlineReady', requestId: message.requestId, documentJson });
     } else {
-      const pdf = await writeOutline(message.pdf, message.outline);
+      const pdf = await writeOutline(message.pdf, message.outline, message.offset);
       worker.postMessage({ type: 'pdfReady', requestId: message.requestId, pdf });
     }
   } catch (error) {
@@ -44,11 +44,12 @@ async function readOutline(pdf) {
   return decodeUtf8(result.bytes);
 }
 
-async function writeOutline(pdf, outline) {
+async function writeOutline(pdf, outline, offset) {
   requireArrayBuffer(pdf);
   if (typeof outline !== 'object' || outline === null) throw new Error('目录数据无效');
+  requireI32(offset, '页码偏移量');
   const wasm = await loadWasm();
-  const outlineJson = encodeUtf8(JSON.stringify(outline));
+  const outlineJson = encodeUtf8(JSON.stringify({ outline, offset }));
   const result = withIoBlock(wasm, new Uint8Array(pdf), outlineJson, (ioPointer) => {
     return wasm.qo_write_outline(ioPointer);
   });
@@ -224,9 +225,20 @@ function isRequest(value) {
   if (!Number.isInteger(value.requestId)) return false;
   if (!(value.pdf instanceof ArrayBuffer)) return false;
   if (value.type === 'readOutline') return true;
-  return value.type === 'writeOutline' && typeof value.outline === 'object' && value.outline !== null;
+  return value.type === 'writeOutline'
+    && typeof value.outline === 'object'
+    && value.outline !== null
+    && isI32(value.offset);
 }
 
 function requireArrayBuffer(value) {
   if (!(value instanceof ArrayBuffer)) throw new Error('PDF 数据不是 ArrayBuffer');
+}
+
+function requireI32(value, name) {
+  if (!isI32(value)) throw new Error(`${name}不是有效整数`);
+}
+
+function isI32(value) {
+  return Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
 }

@@ -32,6 +32,7 @@ export default function IndexPage() {
       documentSession.set({
         fileName: file.name,
         pageCount: result.pageCount,
+        offset: 0,
         pdfBytes,
         root: fromApiBookmark(result.outline),
       });
