@@ -1,9 +1,10 @@
-import { Button, Input, ScrollView, Text, View } from '@tarojs/components';
+import { Button, Image, Input, ScrollView, Text, View } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import type { BookmarkUI } from 'outline-parser/bookmark';
 import { findNode, getVisibleNodes, insertNode, moveNode, removeNode } from 'outline-parser/treeUtils';
 import { useMemo, useState } from 'react';
 
+import helpIcon from '../../../../../src/assets/icons/help.svg';
 import { createOutlineNode, toApiBookmark } from '../../domain/outline';
 import {
   createPageOffsetInput,
@@ -21,6 +22,8 @@ type ScreenState =
   | { type: 'saving' }
   | { type: 'failed'; message: string };
 
+type OffsetHelpState = { type: 'closed' } | { type: 'open' };
+
 export default function EditorPage() {
   const [session, setSession] = useState<DocumentSession | null>(() => documentSession.get());
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -28,6 +31,7 @@ export default function EditorPage() {
   const [offsetInput, setOffsetInput] = useState<PageOffsetInput>(() => (
     createPageOffsetInput(documentSession.get()?.offset ?? 0)
   ));
+  const [offsetHelp, setOffsetHelp] = useState<OffsetHelpState>({ type: 'closed' });
 
   useDidShow(() => {
     const current = documentSession.get();
@@ -138,7 +142,6 @@ export default function EditorPage() {
           <Text className='file-name'>{session.fileName}</Text>
           <Text className='file-meta'>{session.pageCount} 页 · {nodes.length} 个目录节点</Text>
         </View>
-        <Button className='generate' loading={screen.type === 'saving'} onClick={generatePdf}>生成 PDF</Button>
       </View>
       {screen.type === 'failed' && <Text className='error-banner'>{screen.message}</Text>}
       <ScrollView className='tree' scrollY>
@@ -186,20 +189,37 @@ export default function EditorPage() {
             <Button size='mini' className='danger' disabled={!selected} onClick={removeSelected}>删除</Button>
           </View>
         </View>
-        <View className='toolbar-group'>
-          <Text className='toolbar-label'>页码</Text>
-          <View className='offset-setting'>
-            <Text className='offset-name'>偏移量</Text>
-            <Input
-              className={`offset-input ${offsetInput.type === 'invalid' ? 'invalid' : ''}`}
-              type='number'
-              value={offsetInput.text}
-              placeholder='0'
-              onInput={(event) => updateOffset(event.detail.value)}
-            />
-            <Text className='offset-hint'>实际页 = 目录页 + 偏移量</Text>
+      </View>
+      <View className='document-actions'>
+        <View className='offset-control'>
+          <Text className='offset-name'>偏移量</Text>
+          <Input
+            className={`offset-input ${offsetInput.type === 'invalid' ? 'invalid' : ''}`}
+            type='number'
+            value={offsetInput.text}
+            placeholder='0'
+            onInput={(event) => updateOffset(event.detail.value)}
+          />
+          <View className='offset-help-wrap'>
+            <View
+              className='offset-help-button'
+              onClick={() => setOffsetHelp(offsetHelp.type === 'open' ? { type: 'closed' } : { type: 'open' })}
+            >
+              <Image className='offset-help-icon' src={helpIcon} mode='aspectFit' />
+            </View>
+            {offsetHelp.type === 'open' && (
+              <View className='offset-tooltip'>
+                <Text>实际 PDF 页 = 目录页 + 偏移量。例如偏移量为 3 时，目录页 1 会链接到 PDF 第 4 页。</Text>
+              </View>
+            )}
           </View>
         </View>
+        <Button
+          className='generate'
+          loading={screen.type === 'saving'}
+          disabled={screen.type === 'saving'}
+          onClick={generatePdf}
+        >生成 PDF</Button>
       </View>
     </View>
   );

@@ -1,5 +1,5 @@
 .editor-page { height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; }
-.document-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e9ecf1; }
+.document-header { padding: 14px 16px; background: #fff; border-bottom: 1px solid #e9ecf1; }
 .file-name, .file-meta { display: block; max-width: 230px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .file-name { font-weight: 600; }
 .file-meta { margin-top: 4px; color: #7a8494; font-size: 12px; }
@@ -12,7 +12,6 @@
 .node-page { min-width: 38px; color: #687386; text-align: right; }
 .empty-tip { display: block; padding: 48px 24px; color: #7a8494; text-align: center; }
 .toolbar { padding: 8px; display: flex; flex-direction: column; gap: 8px; background: #f5f6f8; border-top: 1px solid #e1e5eb; }
-.toolbar:last-child { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .toolbar-group { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 6px; }
 .toolbar-label { color: #687386; font-size: 12px; text-align: center; }
 .toolbar-actions { display: grid; gap: 6px; min-width: 0; }
@@ -20,11 +19,17 @@
 .toolbar-actions-adjust { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .toolbar button { width: 100%; min-width: 0; margin: 0; padding: 0 4px; font-size: 12px; }
 .toolbar .danger { color: #c9362b; }
-.offset-setting { display: grid; grid-template-columns: auto 68px minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
-.offset-name, .offset-hint { color: #687386; font-size: 12px; }
-.offset-hint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.document-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e1e5eb; }
+.offset-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.offset-name { flex: 0 0 auto; color: #687386; font-size: 12px; }
 .offset-input { height: 28px; padding: 0 8px; border: 1px solid #d7dce4; border-radius: 6px; background: #fff; box-sizing: border-box; text-align: center; }
+.offset-control .offset-input { width: 68px; }
 .offset-input.invalid { border-color: #c9362b; }
+.offset-help-wrap { position: relative; flex: 0 0 auto; }
+.offset-help-button { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+.offset-help-icon { display: block; width: 18px; height: 18px; opacity: .58; }
+.offset-tooltip { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 10; width: 220px; padding: 10px 12px; border-radius: 8px; background: #202735; color: #fff; font-size: 12px; line-height: 1.5; transform: translateX(-50%); box-shadow: 0 6px 18px rgba(22, 30, 44, 0.24); }
+.offset-tooltip::after { position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: #202735; content: ''; transform: translateX(-50%) rotate(45deg); }
 .node-editor { display: flex; gap: 10px; padding: 12px 16px; background: #fff; border-top: 1px solid #e1e5eb; }
 .field { flex: 1; }
 .page-field { flex: 0 0 78px; }
