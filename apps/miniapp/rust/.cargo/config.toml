@@ -1,0 +1,7 @@
+[target.wasm32-unknown-unknown]
+rustflags = [
+  '--cfg',
+  'getrandom_backend="unsupported"',
+  '-C',
+  'target-feature=-bulk-memory,-bulk-memory-opt,-call-indirect-overlong,-multivalue,-nontrapping-fptoint,-reference-types,-sign-ext',
+]

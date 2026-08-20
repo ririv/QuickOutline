@@ -1,0 +1,35 @@
+{
+  "name": "quickoutline-miniapp",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:wasm": "cd rust && cargo build --release --target wasm32-unknown-unknown && cd .. && node scripts/copy-wasm.mjs",
+    "build:weapp": "bun run build:wasm && taro build --type weapp && node scripts/write-project-config.mjs",
+    "dev:weapp": "bun run build:wasm && taro build --type weapp --watch",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tarojs/components": "4.2.1",
+    "@tarojs/helper": "4.2.1",
+    "@tarojs/plugin-framework-react": "4.2.1",
+    "@tarojs/plugin-platform-weapp": "4.2.1",
+    "@tarojs/react": "4.2.1",
+    "@tarojs/runtime": "4.2.1",
+    "@tarojs/shared": "4.2.1",
+    "outline-parser": "file:../../packages/document/outline-parser",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.24.0",
+    "@babel/preset-react": "^7.24.0",
+    "@tarojs/cli": "4.2.1",
+    "@tarojs/webpack5-runner": "4.2.1",
+    "@types/react": "18.3.12",
+    "@types/node": "25.0.3",
+    "@types/webpack-env": "1.18.8",
+    "babel-preset-taro": "4.2.1",
+    "sass": "1.93.2",
+    "typescript": "6.0.3"
+  }
+}

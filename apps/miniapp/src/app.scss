@@ -1,0 +1,15 @@
+page {
+  background: #f5f6f8;
+  color: #18212f;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+button {
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+button::after {
+  border: none;
+}

@@ -1,0 +1,154 @@
+import { Button, Input, ScrollView, Text, View } from '@tarojs/components';
+import Taro, { useDidShow } from '@tarojs/taro';
+import type { BookmarkUI } from 'outline-parser/bookmark';
+import { findNode, getVisibleNodes, insertNode, moveNode, removeNode } from 'outline-parser/treeUtils';
+import { useMemo, useState } from 'react';
+
+import { createOutlineNode, toApiBookmark } from '../../domain/outline';
+import { documentSession, type DocumentSession } from '../../domain/session';
+import { writeOutputPdf } from '../../services/localFile';
+import { writeOutlineLocally } from '../../wasm/runtime';
+import './index.scss';
+
+type ScreenState =
+  | { type: 'ready' }
+  | { type: 'saving' }
+  | { type: 'failed'; message: string };
+
+export default function EditorPage() {
+  const [session, setSession] = useState<DocumentSession | null>(() => documentSession.get());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [screen, setScreen] = useState<ScreenState>({ type: 'ready' });
+
+  useDidShow(() => setSession(documentSession.get()));
+  const nodes = useMemo(() => session ? getVisibleNodes(session.root.children) : [], [session]);
+  const selected = useMemo(() => {
+    if (!session || !selectedId) return null;
+    return findNode(session.root.children, selectedId)?.node ?? null;
+  }, [session, selectedId]);
+
+  const updateTree = (mutate: (root: BookmarkUI) => void) => {
+    if (!session) return;
+    mutate(session.root);
+    const next = { ...session, root: { ...session.root, children: [...session.root.children] } };
+    documentSession.set(next);
+    setSession(next);
+    setScreen({ type: 'ready' });
+  };
+
+  const updateSelected = (patch: Partial<Pick<BookmarkUI, 'title' | 'pageNum'>>) => {
+    if (!selectedId) return;
+    updateTree((root) => {
+      const found = findNode(root.children, selectedId);
+      if (found) Object.assign(found.node, patch);
+    });
+  };
+
+  const addTopLevel = () => updateTree((root) => {
+    const node = createOutlineNode(1);
+    root.children.push(node);
+    setSelectedId(node.id);
+  });
+
+  const addRelative = (position: 'after' | 'inside') => {
+    if (!selectedId) return;
+    updateTree((root) => {
+      const node = createOutlineNode(1);
+      insertNode(root.children, selectedId, position, node);
+      setSelectedId(node.id);
+    });
+  };
+
+  const removeSelected = () => {
+    if (!selectedId) return;
+    updateTree((root) => { removeNode(root.children, selectedId); });
+    setSelectedId(null);
+  };
+
+  const moveSelected = (direction: 'up' | 'down' | 'promote' | 'demote') => {
+    if (!selectedId) return;
+    updateTree((root) => {
+      const found = findNode(root.children, selectedId);
+      if (!found) return;
+      if (direction === 'up' && found.index > 0) {
+        moveNode(root.children, selectedId, found.list[found.index - 1].id, 'before');
+      } else if (direction === 'down' && found.index < found.list.length - 1) {
+        moveNode(root.children, selectedId, found.list[found.index + 1].id, 'after');
+      } else if (direction === 'promote' && found.parent) {
+        moveNode(root.children, selectedId, found.parent.id, 'after');
+      } else if (direction === 'demote' && found.index > 0) {
+        moveNode(root.children, selectedId, found.list[found.index - 1].id, 'inside');
+      }
+    });
+  };
+
+  const generatePdf = async () => {
+    if (!session) return;
+    try {
+      setScreen({ type: 'saving' });
+      const output = await writeOutlineLocally(session.pdfBytes, toApiBookmark(session.root));
+      const outputPath = await writeOutputPdf(output);
+      await Taro.openDocument({
+        filePath: outputPath,
+        fileType: 'pdf',
+        showMenu: true,
+      });
+      setScreen({ type: 'ready' });
+    } catch (error) {
+      setScreen({ type: 'failed', message: error instanceof Error ? error.message : '生成 PDF 失败' });
+    }
+  };
+
+  if (!session) {
+    return <View className='empty-page'><Text>当前没有打开的 PDF</Text></View>;
+  }
+
+  return (
+    <View className='editor-page'>
+      <View className='document-header'>
+        <View>
+          <Text className='file-name'>{session.fileName}</Text>
+          <Text className='file-meta'>{session.pageCount} 页 · {nodes.length} 个目录节点</Text>
+        </View>
+        <Button className='generate' loading={screen.type === 'saving'} onClick={generatePdf}>生成 PDF</Button>
+      </View>
+      {screen.type === 'failed' && <Text className='error-banner'>{screen.message}</Text>}
+      <ScrollView className='tree' scrollY>
+        {nodes.length === 0 && <Text className='empty-tip'>PDF 还没有目录，请新增一级目录。</Text>}
+        {nodes.map((node) => (
+          <View
+            key={node.id}
+            className={`tree-node ${selectedId === node.id ? 'selected' : ''}`}
+            style={{ paddingLeft: `${12 + (node.level - 1) * 18}px` }}
+            onClick={() => setSelectedId(node.id)}
+          >
+            <Text className='node-title'>{node.title}</Text>
+            <Text className='node-page'>{node.pageNum ?? '—'}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View className='toolbar'>
+        <Button size='mini' onClick={addTopLevel}>一级</Button>
+        <Button size='mini' disabled={!selected} onClick={() => addRelative('after')}>同级</Button>
+        <Button size='mini' disabled={!selected} onClick={() => addRelative('inside')}>子级</Button>
+        <Button size='mini' disabled={!selected} onClick={() => moveSelected('up')}>上移</Button>
+        <Button size='mini' disabled={!selected} onClick={() => moveSelected('down')}>下移</Button>
+        <Button size='mini' disabled={!selected} onClick={() => moveSelected('promote')}>升级</Button>
+        <Button size='mini' disabled={!selected} onClick={() => moveSelected('demote')}>降级</Button>
+        <Button size='mini' className='danger' disabled={!selected} onClick={removeSelected}>删除</Button>
+      </View>
+      {selected && (
+        <View className='node-editor'>
+          <View className='field'>
+            <Text className='label'>标题</Text>
+            <Input className='input' value={selected.title} onInput={(event) => updateSelected({ title: event.detail.value })} />
+          </View>
+          <View className='field page-field'>
+            <Text className='label'>页码</Text>
+            <Input className='input' type='number' value={selected.pageNum ?? ''} onInput={(event) => updateSelected({ pageNum: event.detail.value || null })} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}

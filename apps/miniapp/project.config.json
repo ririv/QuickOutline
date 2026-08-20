@@ -1,0 +1,10 @@
+{
+  "appid": "wx5a62b9d29b556868",
+  "projectname": "PDF整理助手",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "dist/",
+  "setting": {
+    "es6": true,
+    "minified": true
+  }
+}

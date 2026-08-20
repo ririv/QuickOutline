@@ -1,0 +1,22 @@
+.editor-page { height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; }
+.document-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e9ecf1; }
+.file-name, .file-meta { display: block; max-width: 230px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.file-name { font-weight: 600; }
+.file-meta { margin-top: 4px; color: #7a8494; font-size: 12px; }
+.generate { margin: 0; background: #246bfd; color: #fff; font-size: 13px; }
+.error-banner { padding: 10px 16px; background: #fff0ef; color: #bd2c20; }
+.tree { flex: 1; height: 0; background: #fff; }
+.tree-node { min-height: 46px; padding-top: 10px; padding-right: 16px; padding-bottom: 10px; display: flex; align-items: center; box-sizing: border-box; border-bottom: 1px solid #f0f2f5; }
+.tree-node.selected { background: #eaf1ff; }
+.node-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.node-page { min-width: 38px; color: #687386; text-align: right; }
+.empty-tip { display: block; padding: 48px 24px; color: #7a8494; text-align: center; }
+.toolbar { padding: 8px; display: flex; gap: 6px; overflow-x: auto; background: #f5f6f8; border-top: 1px solid #e1e5eb; }
+.toolbar button { flex: 0 0 auto; margin: 0; }
+.toolbar .danger { color: #c9362b; }
+.node-editor { display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e1e5eb; }
+.field { flex: 1; }
+.page-field { flex: 0 0 78px; }
+.label { display: block; margin-bottom: 5px; color: #687386; font-size: 12px; }
+.input { height: 38px; padding: 0 10px; border-radius: 8px; background: #f3f5f8; }
+.empty-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
