@@ -6,7 +6,15 @@ export type DocumentSession = {
   offset: number;
   pdfBytes: ArrayBuffer;
   root: BookmarkUI;
+  originalRoot: BookmarkUI;
 };
+
+export function cloneBookmarkTree(bookmark: BookmarkUI): BookmarkUI {
+  return {
+    ...bookmark,
+    children: bookmark.children.map(cloneBookmarkTree),
+  };
+}
 
 let current: DocumentSession | null = null;
 

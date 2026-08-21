@@ -13,7 +13,7 @@ import {
   requirePageOffset,
   type PageOffsetInput,
 } from '../../domain/pageOffset';
-import { documentSession, type DocumentSession } from '../../domain/session';
+import { cloneBookmarkTree, documentSession, type DocumentSession } from '../../domain/session';
 import { writeOutputPdf } from '../../services/localFile';
 import { writeOutlineLocally } from '../../wasm/runtime';
 import './index.scss';
@@ -77,10 +77,45 @@ export default function EditorPage() {
     });
   };
 
-  const removeSelected = () => {
-    if (!selectedId) return;
+  const removeSelected = async () => {
+    if (!selectedId || !selected) return;
+    const result = await Taro.showModal({
+      title: '删除目录节点',
+      content: `确定删除“${selected.title}”及其所有子级吗？`,
+      confirmText: '删除',
+      confirmColor: '#c9362b',
+    });
+    if (!result.confirm) return;
     updateTree((root) => { removeNode(root.children, selectedId); });
     setSelectedId(null);
+  };
+
+  const clearOutline = async () => {
+    const result = await Taro.showModal({
+      title: '清空目录',
+      content: '确定清空全部目录节点吗？',
+      confirmText: '清空',
+      confirmColor: '#c9362b',
+    });
+    if (!result.confirm) return;
+    updateTree((root) => { root.children = []; });
+    setSelectedId(null);
+  };
+
+  const resetOutline = async () => {
+    if (!session) return;
+    const result = await Taro.showModal({
+      title: '重置目录',
+      content: '确定放弃当前目录修改，恢复为 PDF 原始目录吗？',
+      confirmText: '重置',
+      confirmColor: '#c9362b',
+    });
+    if (!result.confirm) return;
+    const next = { ...session, root: cloneBookmarkTree(session.originalRoot) };
+    documentSession.set(next);
+    setSession(next);
+    setSelectedId(null);
+    setScreen({ type: 'ready' });
   };
 
   const moveSelected = (direction: 'up' | 'down' | 'promote' | 'demote') => {
@@ -145,14 +180,17 @@ export default function EditorPage() {
         </View>
       </View>
       {screen.type === 'failed' && <Text className='error-banner'>{screen.message}</Text>}
-      <ScrollView className='tree' scrollY>
+      <ScrollView className='tree' scrollY onClick={() => setSelectedId(null)}>
         {nodes.length === 0 && <Text className='empty-tip'>PDF 还没有目录，请新增一级目录。</Text>}
         {nodes.map((node) => (
           <View
             key={node.id}
             className={`tree-node ${selectedId === node.id ? 'selected' : ''}`}
             style={{ paddingLeft: `${12 + (node.level - 1) * 18}px` }}
-            onClick={() => setSelectedId(node.id)}
+            onClick={(event) => {
+              event.stopPropagation();
+              setSelectedId(node.id);
+            }}
           >
             <Text className='node-title'>{node.title}</Text>
             <Text className='node-page'>{node.pageNum ?? '—'}</Text>
@@ -187,7 +225,16 @@ export default function EditorPage() {
             <Button size='mini' disabled={!selected} onClick={() => moveSelected('down')}>下移</Button>
             <Button size='mini' disabled={!selected} onClick={() => moveSelected('promote')}>升级</Button>
             <Button size='mini' disabled={!selected} onClick={() => moveSelected('demote')}>降级</Button>
-            <Button size='mini' className='danger' disabled={!selected} onClick={removeSelected}>删除</Button>
+          </View>
+        </View>
+        <View className='toolbar-group'>
+          <Text className='toolbar-label'>目录</Text>
+          <View className='toolbar-actions toolbar-actions-danger'>
+            {selected
+              ? <Button size='mini' className='danger' onClick={removeSelected}>删除</Button>
+              : <View className='toolbar-action-placeholder' />}
+            <Button size='mini' className='danger' disabled={session.root.children.length === 0} onClick={clearOutline}>清空</Button>
+            <Button size='mini' className='danger' onClick={resetOutline}>重置</Button>
           </View>
         </View>
       </View>

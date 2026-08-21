@@ -4,7 +4,7 @@ import type { BookmarkData, BookmarkUI } from 'outline-parser/bookmark';
 import { fromRustBookmark } from 'outline-parser/rustBookmark';
 import { useState } from 'react';
 
-import { documentSession } from '../../domain/session';
+import { cloneBookmarkTree, documentSession } from '../../domain/session';
 import { MAX_LOCAL_PDF_BYTES, readLocalFile } from '../../services/localFile';
 import { readOutlineLocally } from '../../wasm/runtime';
 import './index.scss';
@@ -30,12 +30,14 @@ export default function IndexPage() {
       setState({ type: 'reading', fileName: file.name });
       const pdfBytes = await readLocalFile(file.path);
       const result = await readOutlineLocally(pdfBytes);
+      const root = expandBookmark(fromRustBookmark(result.outline));
       documentSession.set({
         fileName: file.name,
         pageCount: result.pageCount,
         offset: 0,
         pdfBytes,
-        root: expandBookmark(fromRustBookmark(result.outline)),
+        root,
+        originalRoot: cloneBookmarkTree(root),
       });
       await Taro.navigateTo({ url: '/pages/editor/index' });
       setState({ type: 'idle' });

@@ -16,8 +16,9 @@
 .toolbar-label { color: #687386; font-size: 12px; text-align: center; }
 .toolbar-actions { display: grid; gap: 6px; min-width: 0; }
 .toolbar-actions-create { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.toolbar-actions-adjust { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.toolbar button { width: 100%; min-width: 0; margin: 0; padding: 0 4px; font-size: 12px; }
+.toolbar-actions-adjust { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.toolbar-actions-danger { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.toolbar button, .toolbar button[disabled] { width: 100%; min-width: 0; margin: 0; padding: 0 4px; background: transparent; font-size: 12px; }
 .toolbar .danger { color: #c9362b; }
 .document-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e1e5eb; }
 .offset-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
