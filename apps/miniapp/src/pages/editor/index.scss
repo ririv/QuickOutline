@@ -10,6 +10,7 @@
 .tree-node.selected { background: #eaf1ff; }
 .node-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .node-page { min-width: 38px; color: #687386; text-align: right; }
+.node-page.calculated { color: #246bfd; font-weight: 600; }
 .empty-tip { display: block; padding: 48px 24px; color: #7a8494; text-align: center; }
 .toolbar { padding: 8px; display: flex; flex-direction: column; gap: 8px; background: #f5f6f8; border-top: 1px solid #e1e5eb; }
 .toolbar-group { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 6px; }
@@ -26,6 +27,11 @@
 .offset-input { height: 28px; padding: 0 8px; border: 1px solid #d7dce4; border-radius: 6px; background: #fff; box-sizing: border-box; text-align: center; }
 .offset-control .offset-input { width: 68px; }
 .offset-input.invalid { border-color: #c9362b; }
+.offset-mode-button { width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: transparent; line-height: 1; }
+.offset-mode-button::after { border: 0; }
+.offset-mode-button.active { background: #eaf1ff; }
+.offset-mode-icon { display: block; width: 18px; height: 18px; opacity: .52; }
+.offset-mode-button.active .offset-mode-icon { opacity: 1; }
 .offset-help-wrap { position: relative; flex: 0 0 auto; }
 .offset-help-button { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
 .offset-help-icon { display: block; width: 18px; height: 18px; opacity: .58; }

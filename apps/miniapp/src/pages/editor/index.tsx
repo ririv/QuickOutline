@@ -4,9 +4,11 @@ import type { BookmarkUI } from 'outline-parser/bookmark';
 import { createBookmark, withBookmarkIdGenerator } from 'outline-parser/bookmarkUtils';
 import { toRustBookmark } from 'outline-parser/rustBookmark';
 import { findNode, getVisibleNodes, insertNode, moveNode, removeNode } from 'outline-parser/treeUtils';
+import { resolveDisplayedPageNumber, type PageNumberDisplayMode } from 'outline-parser/pageOffset';
 import { useMemo, useState } from 'react';
 
 import helpIcon from '../../../../../src/assets/icons/help.svg';
+import offsetIcon from '../../../../../src/assets/icons/offset.svg';
 import {
   createPageOffsetInput,
   parsePageOffsetInput,
@@ -33,6 +35,7 @@ export default function EditorPage() {
     createPageOffsetInput(documentSession.get()?.offset ?? 0)
   ));
   const [offsetHelp, setOffsetHelp] = useState<OffsetHelpState>({ type: 'closed' });
+  const [pageNumberDisplayMode, setPageNumberDisplayMode] = useState<PageNumberDisplayMode>('original');
 
   useDidShow(() => {
     const current = documentSession.get();
@@ -193,7 +196,9 @@ export default function EditorPage() {
             }}
           >
             <Text className='node-title'>{node.title}</Text>
-            <Text className='node-page'>{node.pageNum ?? '—'}</Text>
+            <Text className={`node-page ${pageNumberDisplayMode === 'calculated' ? 'calculated' : ''}`}>
+              {resolveDisplayedPageNumber(node.pageNum, session.offset, pageNumberDisplayMode) || '—'}
+            </Text>
           </View>
         ))}
       </ScrollView>
@@ -261,6 +266,15 @@ export default function EditorPage() {
               </View>
             )}
           </View>
+          <Button
+            className={`offset-mode-button ${pageNumberDisplayMode === 'calculated' ? 'active' : ''}`}
+            ariaLabel={pageNumberDisplayMode === 'calculated' ? '显示原始页码' : '显示计算后页码'}
+            onClick={() => setPageNumberDisplayMode(
+              pageNumberDisplayMode === 'original' ? 'calculated' : 'original',
+            )}
+          >
+            <Image className='offset-mode-icon' src={offsetIcon} mode='aspectFit' />
+          </Button>
         </View>
         <Button
           className='generate'
