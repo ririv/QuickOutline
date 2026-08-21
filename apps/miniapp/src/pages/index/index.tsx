@@ -1,8 +1,9 @@
 import { Button, Text, View } from '@tarojs/components';
 import Taro from '@tarojs/taro';
+import type { BookmarkData, BookmarkUI } from 'outline-parser/bookmark';
+import { fromRustBookmark } from 'outline-parser/rustBookmark';
 import { useState } from 'react';
 
-import { fromApiBookmark } from '../../domain/outline';
 import { documentSession } from '../../domain/session';
 import { MAX_LOCAL_PDF_BYTES, readLocalFile } from '../../services/localFile';
 import { readOutlineLocally } from '../../wasm/runtime';
@@ -34,7 +35,7 @@ export default function IndexPage() {
         pageCount: result.pageCount,
         offset: 0,
         pdfBytes,
-        root: fromApiBookmark(result.outline),
+        root: expandBookmark(fromRustBookmark(result.outline)),
       });
       await Taro.navigateTo({ url: '/pages/editor/index' });
       setState({ type: 'idle' });
@@ -67,4 +68,12 @@ export default function IndexPage() {
       </View>
     </View>
   );
+}
+
+function expandBookmark(bookmark: BookmarkData): BookmarkUI {
+  return {
+    ...bookmark,
+    expanded: true,
+    children: bookmark.children.map(expandBookmark),
+  };
 }

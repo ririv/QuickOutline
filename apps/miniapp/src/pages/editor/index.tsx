@@ -1,11 +1,12 @@
 import { Button, Image, Input, ScrollView, Text, View } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import type { BookmarkUI } from 'outline-parser/bookmark';
+import { createBookmark, withBookmarkIdGenerator } from 'outline-parser/bookmarkUtils';
+import { toRustBookmark } from 'outline-parser/rustBookmark';
 import { findNode, getVisibleNodes, insertNode, moveNode, removeNode } from 'outline-parser/treeUtils';
 import { useMemo, useState } from 'react';
 
 import helpIcon from '../../../../../src/assets/icons/help.svg';
-import { createOutlineNode, toApiBookmark } from '../../domain/outline';
 import {
   createPageOffsetInput,
   parsePageOffsetInput,
@@ -62,7 +63,7 @@ export default function EditorPage() {
   };
 
   const addTopLevel = () => updateTree((root) => {
-    const node = createOutlineNode(1);
+    const node = createMiniappBookmark(1);
     root.children.push(node);
     setSelectedId(node.id);
   });
@@ -70,7 +71,7 @@ export default function EditorPage() {
   const addRelative = (position: 'after' | 'inside') => {
     if (!selectedId) return;
     updateTree((root) => {
-      const node = createOutlineNode(1);
+      const node = createMiniappBookmark(1);
       insertNode(root.children, selectedId, position, node);
       setSelectedId(node.id);
     });
@@ -116,7 +117,7 @@ export default function EditorPage() {
       const offset = requirePageOffset(offsetInput);
       const output = await writeOutlineLocally(
         session.pdfBytes,
-        toApiBookmark(session.root),
+        toRustBookmark(session.root),
         offset,
       );
       const outputPath = await writeOutputPdf(output);
@@ -223,4 +224,15 @@ export default function EditorPage() {
       </View>
     </View>
   );
+}
+
+function createMiniappBookmark(level: number): BookmarkUI {
+  return withBookmarkIdGenerator(
+    createMiniappBookmarkId,
+    () => createBookmark('新目录', null, level),
+  );
+}
+
+function createMiniappBookmarkId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }

@@ -1,12 +1,11 @@
 import Taro from '@tarojs/taro';
-
-import type { ApiBookmark } from '../domain/outline';
+import type { RustBookmark } from 'outline-parser/rustBookmark';
 
 export type UploadDocumentResponse = {
   documentId: string;
   fileName: string;
   pageCount: number;
-  outline: ApiBookmark;
+  outline: RustBookmark;
 };
 
 type WriteOutlineResponse = {
@@ -26,7 +25,7 @@ export async function uploadDocument(filePath: string): Promise<UploadDocumentRe
 
 export async function writeOutline(
   documentId: string,
-  outline: ApiBookmark,
+  outline: RustBookmark,
 ): Promise<WriteOutlineResponse> {
   const response = await Taro.request<WriteOutlineResponse | { message?: string }>({
     url: `${API_BASE_URL}/api/documents/${documentId}/outline`,

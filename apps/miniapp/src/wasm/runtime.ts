@@ -1,16 +1,15 @@
 import Taro from '@tarojs/taro';
-
 import {
-  parseApiOutlineDocumentJson,
-  type ApiBookmark,
-  type ApiOutlineDocument,
-} from '../domain/outline';
+  parseRustOutlineDocumentJson,
+  type RustBookmark,
+  type RustOutlineDocument,
+} from 'outline-parser/rustBookmark';
 
-export type LocalOutlineDocument = ApiOutlineDocument;
+export type LocalOutlineDocument = RustOutlineDocument;
 
 type WorkerRequest =
   | { type: 'readOutline'; requestId: number; pdf: ArrayBuffer }
-  | { type: 'writeOutline'; requestId: number; pdf: ArrayBuffer; outline: ApiBookmark; offset: number };
+  | { type: 'writeOutline'; requestId: number; pdf: ArrayBuffer; outline: RustBookmark; offset: number };
 
 type WorkerResponse =
   | { type: 'outlineReady'; requestId: number; documentJson: string }
@@ -58,7 +57,7 @@ export function readOutlineLocally(pdf: ArrayBuffer): Promise<LocalOutlineDocume
 
 export function writeOutlineLocally(
   pdf: ArrayBuffer,
-  outline: ApiBookmark,
+  outline: RustBookmark,
   offset: number,
 ): Promise<ArrayBuffer> {
   return sendRequest<ArrayBuffer>('pdf', (requestId) => ({
@@ -153,7 +152,7 @@ function handleMessage(
     pending.reject(new Error(value.message));
   } else if (value.type === 'outlineReady' && pending.type === 'outline') {
     try {
-      pending.resolve(parseApiOutlineDocumentJson(value.documentJson));
+      pending.resolve(parseRustOutlineDocumentJson(value.documentJson));
     } catch (error) {
       pending.reject(toError(error, '无法读取 WASM 目录结果'));
     }
