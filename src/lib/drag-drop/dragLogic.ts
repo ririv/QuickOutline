@@ -66,9 +66,8 @@ export function calculateDragState(
     // The actual 'move' operation will be a no-op if logic determines start === end.
     
     // 3. 确定允许的层级范围 (Max Level)
-    // 默认情况下，横线层级被锁定为上一个节点的层级 (只能做兄弟，不能做子节点)。
-    // 但是，如果下一个节点是子节点 (说明父节点已展开)，我们允许横线向右缩进。
-    let maxLevel = refNode ? refNode.level : 1;
+    // 可在前一个节点下新增一层；如果已有可见子节点，则沿用该子节点层级。
+    let maxLevel = refNode ? refNode.level + 1 : 1;
     if (refNode && nextNode && nextNode.level > refNode.level) {
         maxLevel = nextNode.level;
     }
@@ -97,8 +96,12 @@ export function calculateDragState(
         else if (targetLevel === refNode.level) {
             dropTargetId = refNode.id;
             dropPosition = 'after';
+        } else if (targetLevel === refNode.level + 1) {
+            // 情况 C：前一个节点没有可见子节点，直接放入其内部。
+            dropTargetId = refNode.id;
+            dropPosition = 'inside';
         } else {
-            // 情况 C：向左缩进 (Outdent)，寻找对应层级的祖先兄弟
+            // 情况 D：向左缩进 (Outdent)，寻找对应层级的祖先兄弟
             let found = false;
             for (let i = hitIndex; i >= 0; i--) {
                 if (visibleNodes[i].level === targetLevel) {
@@ -131,11 +134,11 @@ export function calculateDragState(
 export function getDragTargetInfo(x: number, y: number): { id: string, rect: DOMRect, relX: number, relY: number, row: HTMLElement, container: HTMLElement } | null {
     const element = document.elementFromPoint(x, y);
     // Find the container first to catch both gaps and content rows
-    const container = element?.closest('.node-container') as HTMLElement;
+    const container = element?.closest('[data-tree-item-id]') as HTMLElement;
     if (!container) return null;
 
     // Retrieve the row logic data
-    const id = container.dataset.id;
+    const id = container.dataset.treeItemId;
     const row = container.querySelector('.node-row') as HTMLElement;
 
     if (id && row) {

@@ -23,6 +23,16 @@ export { default as StyledSlider } from './controls/StyledSlider.svelte';
 export { default as StyledSwitch } from './controls/StyledSwitch.svelte';
 export { default as Tooltip } from './controls/Tooltip.svelte';
 export { default as VirtualList } from './controls/VirtualList.svelte';
+export { default as TreeView } from './controls/tree/TreeView.svelte';
+export type {
+    TreeAdapter,
+    TreeExpansion,
+    TreeItemContext,
+    TreeItemExpansion,
+    TreeItemRenderer,
+    TreeItemSelection,
+    TreeSelection,
+} from './controls/tree/types';
 
 export { autoPosition } from './actions/autoPosition';
 export { clickOutside, registerPortal } from './actions/clickOutside';

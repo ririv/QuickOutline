@@ -13,6 +13,11 @@
       "svelte": "./src/controls/*",
       "default": "./src/controls/*"
     },
+    "./controls/tree/*": {
+      "types": "./src/controls/tree/*",
+      "svelte": "./src/controls/tree/*",
+      "default": "./src/controls/tree/*"
+    },
     "./actions/*": {
       "types": "./src/actions/*.ts",
       "default": "./src/actions/*.ts"

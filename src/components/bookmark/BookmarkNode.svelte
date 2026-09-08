@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { BookmarkUI } from "outline-parser/bookmark";
-    import BookmarkNode from "./BookmarkNode.svelte"; // Self-import for recursion
     import { tick, getContext } from "svelte";
+    import type { TreeItemContext } from 'shared-kit';
     import { bookmarkStore } from '@/stores/bookmarkStore.svelte';
     import { docStore } from '@/stores/docStore.svelte';
     import { pdfRenderService } from '@/lib/services/PdfRenderService';
@@ -14,10 +14,15 @@
     import { resolveDisplayedPageNumber, type PageNumberDisplayMode } from 'outline-parser/pageOffset';
     
     interface Props {
-        bookmark: BookmarkUI;
-        index: number;
+        context: TreeItemContext<BookmarkUI>;
     }
-    let { bookmark = $bindable(), index }: Props = $props();
+    let { context }: Props = $props();
+    let bookmark = $derived(context.item);
+    let index = $derived(context.index);
+    let level = $derived(context.depth);
+    let isExpanded = $derived(
+        context.expansion.kind === 'static' || context.expansion.expanded,
+    );
 
     let isEditingTitle = $state(false);
     let isEditingPage = $state(false);
@@ -28,11 +33,6 @@
     let titleInput: HTMLInputElement | undefined = $state();
     let pageInput: HTMLInputElement | undefined = $state();
     
-    // Initialize expanded state if missing
-    if (bookmark.expanded === undefined) {
-        bookmark.expanded = true;
-    }
-
     const previewContext = getContext<{ show: (src: string, y: number, x: number) => void, hide: () => void }>('previewContext');
     const offsetContext = getContext<{ mode: PageNumberDisplayMode }>('offsetContext');
     const treeContext = getContext<{ 
@@ -71,7 +71,7 @@
     $effect(() => {
         // Use logic target for auto-expand
         const activeDropPosition = dragContext.dropTargetId === bookmark.id ? dragContext.dropPosition : null;
-        if (activeDropPosition === 'inside' && !bookmark.expanded && bookmark.children.length > 0) {
+        if (activeDropPosition === 'inside' && !isExpanded && bookmark.children.length > 0) {
             expandTimer = setTimeout(() => {
                 bookmark.expanded = true;
             }, 600);
@@ -140,6 +140,12 @@
         pageInput?.focus();
     }
 
+    function toggleExpanded() {
+        if (context.expansion.kind === 'collapsible') {
+            context.expansion.toggle();
+        }
+    }
+
     function handlePageMouseEnter(e: MouseEvent) {
         if (isEditingPage || !bookmark.pageNum) return;
         const result = resolveLinkTarget(bookmark.pageNum, {
@@ -190,9 +196,8 @@
     });
 </script>
 
-<div class="node-container" style="--level: {bookmark.level}" data-id={bookmark.id}>
     <!-- Top Gap (Only for the very first item of the entire tree) -->
-    {#if index === 0 && bookmark.level === 1}
+    {#if index === 0 && level === 1}
         <div 
             class="drag-gap-trigger w-full relative z-50"
             style="
@@ -210,13 +215,11 @@
             {visualPos === 'inside' ? '!bg-[#e6f7ff]' : 'hover:bg-[#f5f5f5]'}
             {isDragging ? 'opacity-50' : ''}"
         data-id={bookmark.id}
-        role="treeitem"
-        aria-selected="false"
-        tabindex="-1"
+        role="presentation"
         oncontextmenu={(e) => treeContext.openContextMenu(e, bookmark.id)}
     >
         <!-- Title Cell -->
-        <div class="flex-[0.9] flex items-center w-full overflow-hidden" style="padding-left: {getNodePadding(bookmark.level)}px;">
+        <div class="flex-[0.9] flex items-center w-full overflow-hidden" style="padding-left: {getNodePadding(level)}px;">
             <div 
                 class="cursor-grab text-gray-400 hover:text-gray-600 mr-0.5 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                 draggable="true"
@@ -232,11 +235,11 @@
 <!--         修复 CSS 跨浏览器渲染差异问题，查看 dev_notes/.../Safari_Input_Height_Jump_Analysis.md -->
             <button
                 class="bg-transparent border-none cursor-pointer flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors outline-none shrink-0"
-                onclick={() => bookmark.expanded = !bookmark.expanded}
+                onclick={toggleExpanded}
                 style="visibility: {bookmark.children.length > 0 ? 'visible' : 'hidden'}; width: 24px; height: 24px;"
-                aria-label={bookmark.expanded ? "Collapse bookmark" : "Expand bookmark"}
+                aria-label={isExpanded ? "Collapse bookmark" : "Expand bookmark"}
             >
-                <span class="inline-block transition-transform duration-200 origin-center {bookmark.expanded ? 'rotate-90' : ''}">
+                <span class="inline-block transition-transform duration-200 origin-center {isExpanded ? 'rotate-90' : ''}">
                     <Icon data={arrowRightSolidIcon} width={9} height={9} />
                 </span>
             </button>
@@ -305,14 +308,6 @@
         <div class="gap-indicator" class:gap-active={visualPos === 'after'}></div>
     </div>
 
-    {#if bookmark.expanded && bookmark.children.length > 0}
-        <div>
-            {#each bookmark.children as _, i (bookmark.children[i].id)}
-                <BookmarkNode bind:bookmark={bookmark.children[i]} index={i} />
-            {/each}
-        </div>
-    {/if}
-</div>
 
 <style>
     .gap-indicator {

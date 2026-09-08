@@ -36,6 +36,8 @@ nodejs/
 
 
 dist/
+/playwright-report/
+/test-results/
 
 # 小程序私有分支只提交源码和构建配置
 /apps/miniapp/.swc/

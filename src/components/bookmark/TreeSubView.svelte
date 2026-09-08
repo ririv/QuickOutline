@@ -1,6 +1,12 @@
 <script lang="ts">
     import type { BookmarkData, BookmarkUI } from "outline-parser/bookmark";
     import BookmarkNode from "./BookmarkNode.svelte";
+    import {
+        TreeView,
+        type TreeAdapter,
+        type TreeExpansion,
+        type TreeSelection,
+    } from 'shared-kit';
     import { onMount, onDestroy, setContext, untrack, tick } from 'svelte';
     import { bookmarkStore } from '@/stores/bookmarkStore.svelte';
     import { serializeBookmarkTree } from 'outline-parser';
@@ -17,6 +23,16 @@
     import { removeNode, insertNode } from 'outline-parser/treeUtils';
     import type { PageNumberDisplayMode } from 'outline-parser/pageOffset';
     let bookmarks = $state<BookmarkUI[]>([]);
+    const treeAdapter: TreeAdapter<BookmarkUI> = {
+        getId: (bookmark) => bookmark.id,
+        getChildren: (bookmark) => bookmark.children,
+    };
+    const treeExpansion: TreeExpansion<BookmarkUI> = {
+        kind: 'controlled',
+        isExpanded: (bookmark) => bookmark.expanded !== false,
+        setExpanded: (bookmark, expanded) => bookmark.expanded = expanded,
+    };
+    const treeSelection: TreeSelection<BookmarkUI> = { kind: 'none' };
     let debounceTimer: number | undefined;
     
     // Context Menu State
@@ -308,16 +324,20 @@
                 </button>
         </div>
     </div>
-    <div class="tree-body" 
+    <TreeView
+         items={bookmarks}
+         adapter={treeAdapter}
+         expansion={treeExpansion}
+         selection={treeSelection}
+         class="tree-body"
          ondragover={handleDragOver}
          ondrop={handleDrop}
          ondragleave={handleDragLeave}
-         role="tree"
-         tabindex="0">
-        {#each bookmarks as _, i (bookmarks[i].id)}
-            <BookmarkNode bind:bookmark={bookmarks[i]} index={i} />
-        {/each}
-    </div>
+         tabindex={0}>
+        {#snippet children(context)}
+            <BookmarkNode {context} />
+        {/snippet}
+    </TreeView>
     
     {#if contextMenu}
         {#snippet AddSiblingIcon()} <Icon name="add-sibling" size="16" /> {/snippet}
@@ -383,7 +403,7 @@
         min-width: 80px;
         padding: 8px 12px;
     }
-    .tree-body {
+    :global(.tree-body) {
         flex: 1;
         overflow-y: auto;
         position: relative;
